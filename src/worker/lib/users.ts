@@ -111,6 +111,32 @@ export async function userIdForToken(env: Env, token: string): Promise<number | 
   return row?.id ?? null;
 }
 
+export type ChangePasswordResult = "ok" | "not-found" | "wrong-current" | "too-short";
+
+// Self-service password change. Verifies the current password before setting a new one.
+export async function changePassword(
+  env: Env,
+  userId: number,
+  current: string,
+  next: string,
+): Promise<ChangePasswordResult> {
+  if (next.length < 8) return "too-short";
+  const row = await env.DB.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ password_hash: string; password_salt: string }>();
+  if (!row) return "not-found";
+
+  const currentHash = await pbkdf2(current, row.password_salt);
+  if (!safeEqualHex(currentHash, row.password_hash)) return "wrong-current";
+
+  const salt = randomHex(16);
+  const hash = await pbkdf2(next, salt);
+  await env.DB.prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?")
+    .bind(hash, salt, userId)
+    .run();
+  return "ok";
+}
+
 // Verify dashboard login -> user (or null). Used by POST /login.
 export async function verifyLogin(env: Env, email: string, password: string): Promise<User | null> {
   const row = await env.DB.prepare(

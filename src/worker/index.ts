@@ -7,7 +7,7 @@ import {
   resolveUserId,
   sessionUserId,
 } from "./lib/auth";
-import { createUser, listUsers, rotateApiToken, verifyLogin } from "./lib/users";
+import { changePassword, createUser, listUsers, rotateApiToken, verifyLogin } from "./lib/users";
 import { handleMcp } from "./lib/mcp";
 import {
   createAchievement,
@@ -18,7 +18,7 @@ import {
   validateInput,
 } from "./lib/achievements";
 import { exportAs } from "./lib/exporters";
-import { dashboardPage, loginPage } from "./lib/views";
+import { accountPage, dashboardPage, loginPage } from "./lib/views";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -38,6 +38,28 @@ export default {
       }
       if (pathname === "/logout") {
         return redirect("/login", { "set-cookie": clearSessionCookie() });
+      }
+
+      // --- Account: self-service password change (session-gated) ---
+      if (pathname === "/account" || pathname === "/account/password") {
+        const userId = await sessionUserId(req, env);
+        if (!userId) return redirect("/login");
+        if (pathname === "/account") return html(accountPage());
+        // POST /account/password
+        const form = await req.formData();
+        const current = String(form.get("current") ?? "");
+        const next = String(form.get("next") ?? "");
+        const confirm = String(form.get("confirm") ?? "");
+        if (next !== confirm) return html(accountPage({ error: "New passwords do not match" }), 400);
+        const result = await changePassword(env, userId, current, next);
+        if (result === "ok") return html(accountPage({ ok: true }));
+        const msg =
+          result === "wrong-current"
+            ? "Current password is incorrect"
+            : result === "too-short"
+              ? "New password must be at least 8 characters"
+              : "Could not change password";
+        return html(accountPage({ error: msg }), 400);
       }
 
       // --- Dashboard (human, cookie-gated) ---

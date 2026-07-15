@@ -54,6 +54,23 @@ export function loginPage(error?: string): string {
 </form></body></html>`;
 }
 
+export function accountPage(opts: { error?: string; ok?: boolean } = {}): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Brag Tracker — Account</title><style>${STYLE}</style></head>
+<body>
+<div class="bar"><h1>Account</h1><span class="grow"></span><a class="btn" href="/">Back to achievements</a></div>
+<div class="wrap">
+  <form class="login-box" method="POST" action="/account/password" style="margin-top:24px">
+    <h1>Change password</h1>
+    ${opts.error ? `<div class="err">${esc(opts.error)}</div>` : ""}
+    ${opts.ok ? `<div class="field" style="color:#6ee7a0">Password changed ✓</div>` : ""}
+    <input type="password" name="current" placeholder="Current password" autocomplete="current-password" required>
+    <input type="password" name="next" placeholder="New password (min 8 chars)" autocomplete="new-password" required>
+    <input type="password" name="confirm" placeholder="Confirm new password" autocomplete="new-password" required>
+    <button class="btn primary" type="submit">Change password</button>
+  </form>
+</div></body></html>`;
+}
+
 function card(a: Achievement): string {
   const skills = a.skills.map((s) => `<span class="tag">${esc(s)}</span>`).join("");
   const links = a.links
@@ -84,6 +101,7 @@ export function dashboardPage(items: Achievement[]): string {
   <span class="grow"></span>
   <button class="btn" onclick="doExport('resume')">Copy résumé bullets</button>
   <button class="btn" onclick="doExport('linkedin')">Copy LinkedIn post</button>
+  <a class="btn" href="/account">Account</a>
   <a class="btn" href="/logout">Logout</a>
 </div>
 <div class="wrap">
