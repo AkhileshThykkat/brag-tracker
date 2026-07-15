@@ -48,7 +48,8 @@ export function loginPage(error?: string): string {
 <body><form class="login-box" method="POST" action="/login">
   <h1>Brag Tracker</h1>
   ${error ? `<div class="err">${esc(error)}</div>` : ""}
-  <input type="password" name="password" placeholder="Password" autofocus required>
+  <input type="email" name="email" placeholder="Email" autocomplete="username" autofocus required>
+  <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
   <button class="btn primary" type="submit">Enter</button>
 </form></body></html>`;
 }

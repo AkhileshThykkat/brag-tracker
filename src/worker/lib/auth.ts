@@ -1,4 +1,5 @@
 import type { Env } from "../types";
+import { userIdForToken } from "./users";
 
 const SESSION_COOKIE = "bt_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
@@ -33,18 +34,21 @@ async function hmac(secret: string, message: string): Promise<string> {
   return b64urlEncode(sig);
 }
 
-// --- Machine auth (MCP server -> /api) ---
-export function hasValidApiToken(req: Request, env: Env): boolean {
-  const header = req.headers.get("authorization") ?? "";
-  const token = header.replace(/^Bearer\s+/i, "");
-  return token.length > 0 && safeEqual(token, env.API_TOKEN);
+function nowSeconds(): number {
+  return Date.now() / 1000;
 }
 
-// --- Human auth (dashboard session cookie) ---
-// Cookie = "<expiryEpoch>.<hmac(expiryEpoch)>". Tamper-proof via HMAC, no server state.
-export async function createSessionCookie(env: Env): Promise<string> {
+// --- Admin auth (user provisioning) ---
+export function hasValidAdminToken(req: Request, env: Env): boolean {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  return token.length > 0 && safeEqual(token, env.ADMIN_TOKEN);
+}
+
+// --- Human session cookie: "<userId>.<expiry>.<hmac(userId.expiry)>" ---
+// user_id is INSIDE the signed payload, so it can't be swapped for another user's.
+export async function createSessionCookie(env: Env, userId: number): Promise<string> {
   const exp = Math.floor(nowSeconds() + SESSION_TTL_SECONDS);
-  const payload = String(exp);
+  const payload = `${userId}.${exp}`;
   const sig = await hmac(env.SESSION_SECRET, payload);
   const value = `${payload}.${sig}`;
   return `${SESSION_COOKIE}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_TTL_SECONDS}`;
@@ -54,24 +58,27 @@ export function clearSessionCookie(): string {
   return `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`;
 }
 
-export async function hasValidSession(req: Request, env: Env): Promise<boolean> {
+export async function sessionUserId(req: Request, env: Env): Promise<number | null> {
   const cookie = readCookie(req, SESSION_COOKIE);
-  if (!cookie) return false;
-  const [payload, sig] = cookie.split(".");
-  if (!payload || !sig) return false;
-  const expected = await hmac(env.SESSION_SECRET, payload);
-  if (!safeEqual(sig, expected)) return false;
-  const exp = Number(payload);
-  return Number.isFinite(exp) && exp > nowSeconds();
+  if (!cookie) return null;
+  const [userIdStr, expStr, sig] = cookie.split(".");
+  if (!userIdStr || !expStr || !sig) return null;
+  const expected = await hmac(env.SESSION_SECRET, `${userIdStr}.${expStr}`);
+  if (!safeEqual(sig, expected)) return null;
+  const exp = Number(expStr);
+  const userId = Number(userIdStr);
+  if (!Number.isFinite(exp) || exp <= nowSeconds() || !Number.isFinite(userId)) return null;
+  return userId;
 }
 
-export function checkPassword(candidate: string, env: Env): boolean {
-  return safeEqual(candidate, env.DASHBOARD_PASSWORD);
-}
-
-// Either machine token OR a logged-in human may hit /api.
-export async function isAuthorized(req: Request, env: Env): Promise<boolean> {
-  return hasValidApiToken(req, env) || (await hasValidSession(req, env));
+// Resolve the caller to a user id: bearer token (MCP) OR session cookie (dashboard).
+export async function resolveUserId(req: Request, env: Env): Promise<number | null> {
+  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (bearer) {
+    const byToken = await userIdForToken(env, bearer);
+    if (byToken) return byToken;
+  }
+  return sessionUserId(req, env);
 }
 
 function readCookie(req: Request, name: string): string | null {
@@ -82,9 +89,4 @@ function readCookie(req: Request, name: string): string | null {
     if (k === name) return v.join("=");
   }
   return null;
-}
-
-// crypto.getRandomValues is available; Date.now() is fine in Workers runtime.
-function nowSeconds(): number {
-  return Date.now() / 1000;
 }

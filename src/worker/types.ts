@@ -1,8 +1,14 @@
 export interface Env {
   DB: D1Database;
-  API_TOKEN: string;
-  DASHBOARD_PASSWORD: string;
-  SESSION_SECRET: string;
+  SESSION_SECRET: string; // HMAC key for dashboard session cookies
+  ADMIN_TOKEN: string; // bearer token guarding /admin (user provisioning)
+}
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  created_at: string;
 }
 
 export interface Achievement {

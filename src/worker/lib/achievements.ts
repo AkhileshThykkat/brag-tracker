@@ -62,10 +62,11 @@ export function validateInput(input: Partial<AchievementInput>, requireCore: boo
 
 export async function listAchievements(
   env: Env,
+  userId: number,
   filters: { project?: string; skill?: string; status?: string } = {},
 ): Promise<Achievement[]> {
-  const clauses: string[] = [];
-  const binds: unknown[] = [];
+  const clauses: string[] = ["user_id = ?"];
+  const binds: unknown[] = [userId];
   if (filters.project) {
     clauses.push("project = ?");
     binds.push(filters.project);
@@ -79,34 +80,41 @@ export async function listAchievements(
     clauses.push("skills LIKE ?");
     binds.push(`%"${filters.skill}"%`);
   }
-  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const where = `WHERE ${clauses.join(" AND ")}`;
   const sql = `SELECT * FROM achievements ${where} ORDER BY occurred_on DESC, id DESC`;
   const { results } = await env.DB.prepare(sql).bind(...binds).all<Row>();
   return (results ?? []).map(rowToAchievement);
 }
 
-export async function getAchievement(env: Env, id: number): Promise<Achievement | null> {
-  const row = await env.DB.prepare("SELECT * FROM achievements WHERE id = ?").bind(id).first<Row>();
+export async function getAchievement(env: Env, userId: number, id: number): Promise<Achievement | null> {
+  const row = await env.DB.prepare("SELECT * FROM achievements WHERE id = ? AND user_id = ?")
+    .bind(id, userId)
+    .first<Row>();
   return row ? rowToAchievement(row) : null;
 }
 
-export async function getManyAchievements(env: Env, ids: number[]): Promise<Achievement[]> {
+export async function getManyAchievements(env: Env, userId: number, ids: number[]): Promise<Achievement[]> {
   if (ids.length === 0) return [];
   const placeholders = ids.map(() => "?").join(",");
-  const sql = `SELECT * FROM achievements WHERE id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`;
-  const { results } = await env.DB.prepare(sql).bind(...ids).all<Row>();
+  const sql = `SELECT * FROM achievements WHERE user_id = ? AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`;
+  const { results } = await env.DB.prepare(sql).bind(userId, ...ids).all<Row>();
   return (results ?? []).map(rowToAchievement);
 }
 
-export async function createAchievement(env: Env, input: AchievementInput): Promise<Achievement> {
+export async function createAchievement(
+  env: Env,
+  userId: number,
+  input: AchievementInput,
+): Promise<Achievement> {
   const occurred = input.occurred_on ?? new Date().toISOString().slice(0, 10);
   const result = await env.DB.prepare(
     `INSERT INTO achievements
-       (title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      RETURNING id`,
   )
     .bind(
+      userId,
       input.title.trim(),
       input.summary.trim(),
       input.what_i_did ?? "",
@@ -119,16 +127,17 @@ export async function createAchievement(env: Env, input: AchievementInput): Prom
       occurred,
     )
     .first<{ id: number }>();
-  const created = await getAchievement(env, result!.id);
+  const created = await getAchievement(env, userId, result!.id);
   return created!;
 }
 
 export async function updateAchievement(
   env: Env,
+  userId: number,
   id: number,
   patch: Partial<AchievementInput>,
 ): Promise<Achievement | null> {
-  const existing = await getAchievement(env, id);
+  const existing = await getAchievement(env, userId, id);
   if (!existing) return null;
 
   const sets: string[] = [];
@@ -150,7 +159,9 @@ export async function updateAchievement(
   if (patch.occurred_on !== undefined) setField("occurred_on", patch.occurred_on);
 
   if (sets.length === 0) return existing;
-  binds.push(id);
-  await env.DB.prepare(`UPDATE achievements SET ${sets.join(", ")} WHERE id = ?`).bind(...binds).run();
-  return getAchievement(env, id);
+  binds.push(id, userId);
+  await env.DB.prepare(`UPDATE achievements SET ${sets.join(", ")} WHERE id = ? AND user_id = ?`)
+    .bind(...binds)
+    .run();
+  return getAchievement(env, userId, id);
 }

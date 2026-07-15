@@ -1,12 +1,13 @@
 import type { AchievementInput, Env } from "./types";
 import { html, json, redirect, text } from "./lib/http";
 import {
-  checkPassword,
   clearSessionCookie,
   createSessionCookie,
-  hasValidSession,
-  isAuthorized,
+  hasValidAdminToken,
+  resolveUserId,
+  sessionUserId,
 } from "./lib/auth";
+import { createUser, verifyLogin } from "./lib/users";
 import {
   createAchievement,
   getAchievement,
@@ -28,9 +29,11 @@ export default {
       if (pathname === "/login" && req.method === "GET") return html(loginPage());
       if (pathname === "/login" && req.method === "POST") {
         const form = await req.formData();
+        const email = String(form.get("email") ?? "");
         const password = String(form.get("password") ?? "");
-        if (!checkPassword(password, env)) return html(loginPage("Wrong password"), 401);
-        return redirect("/", { "set-cookie": await createSessionCookie(env) });
+        const user = await verifyLogin(env, email, password);
+        if (!user) return html(loginPage("Wrong email or password"), 401);
+        return redirect("/", { "set-cookie": await createSessionCookie(env, user.id) });
       }
       if (pathname === "/logout") {
         return redirect("/login", { "set-cookie": clearSessionCookie() });
@@ -38,15 +41,30 @@ export default {
 
       // --- Dashboard (human, cookie-gated) ---
       if (pathname === "/") {
-        if (!(await hasValidSession(req, env))) return redirect("/login");
-        const items = await listAchievements(env);
+        const userId = await sessionUserId(req, env);
+        if (!userId) return redirect("/login");
+        const items = await listAchievements(env, userId);
         return html(dashboardPage(items));
       }
 
-      // --- API (machine token OR human session) ---
+      // --- Admin: provision users (invite-only) ---
+      if (pathname === "/admin/users" && req.method === "POST") {
+        if (!hasValidAdminToken(req, env)) return json({ error: "unauthorized" }, 401);
+        const body = await req.json().catch(() => null);
+        if (!body || typeof body !== "object" || !(body as any).name || !(body as any).email) {
+          return json({ error: "name and email are required" }, 400);
+        }
+        const { name, email } = body as { name: string; email: string };
+        const { user, apiToken, tempPassword } = await createUser(env, { name, email });
+        // Token + temp password are shown ONCE. Hand them to the user securely.
+        return json({ user, apiToken, tempPassword }, 201);
+      }
+
+      // --- API (per-user: bearer token OR session cookie) ---
       if (pathname.startsWith("/api/")) {
-        if (!(await isAuthorized(req, env))) return json({ error: "unauthorized" }, 401);
-        return handleApi(req, env, url);
+        const userId = await resolveUserId(req, env);
+        if (!userId) return json({ error: "unauthorized" }, 401);
+        return handleApi(req, env, url, userId);
       }
 
       return json({ error: "not found" }, 404);
@@ -56,7 +74,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
+async function handleApi(req: Request, env: Env, url: URL, userId: number): Promise<Response> {
   const { pathname, searchParams } = url;
 
   // GET /api/export?format=resume|linkedin&project=&ids=1,2
@@ -66,9 +84,9 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     let items;
     if (idsParam) {
       const ids = idsParam.split(",").map((s) => Number(s.trim())).filter(Number.isFinite);
-      items = await getManyAchievements(env, ids);
+      items = await getManyAchievements(env, userId, ids);
     } else {
-      items = await listAchievements(env, {
+      items = await listAchievements(env, userId, {
         project: searchParams.get("project") ?? undefined,
         skill: searchParams.get("skill") ?? undefined,
         status: searchParams.get("status") ?? undefined,
@@ -82,7 +100,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   if (idMatch) {
     const id = Number(idMatch[1]);
     if (req.method === "GET") {
-      const a = await getAchievement(env, id);
+      const a = await getAchievement(env, userId, id);
       return a ? json(a) : json({ error: "not found" }, 404);
     }
     if (req.method === "PATCH") {
@@ -90,7 +108,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       if (!patch || typeof patch !== "object") return json({ error: "invalid json body" }, 400);
       const err = validateInput(patch, false);
       if (err) return json({ error: err }, 400);
-      const updated = await updateAchievement(env, id, patch);
+      const updated = await updateAchievement(env, userId, id, patch);
       return updated ? json(updated) : json({ error: "not found" }, 404);
     }
     return json({ error: "method not allowed" }, 405);
@@ -99,7 +117,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   // /api/achievements
   if (pathname === "/api/achievements") {
     if (req.method === "GET") {
-      const items = await listAchievements(env, {
+      const items = await listAchievements(env, userId, {
         project: searchParams.get("project") ?? undefined,
         skill: searchParams.get("skill") ?? undefined,
         status: searchParams.get("status") ?? undefined,
@@ -111,7 +129,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
       if (!body || typeof body !== "object") return json({ error: "invalid json body" }, 400);
       const err = validateInput(body, true);
       if (err) return json({ error: err }, 400);
-      const created = await createAchievement(env, body as AchievementInput);
+      const created = await createAchievement(env, userId, body as AchievementInput);
       return json(created, 201);
     }
     return json({ error: "method not allowed" }, 405);
