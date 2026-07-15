@@ -7,7 +7,8 @@ import {
   resolveUserId,
   sessionUserId,
 } from "./lib/auth";
-import { createUser, verifyLogin } from "./lib/users";
+import { createUser, listUsers, rotateApiToken, verifyLogin } from "./lib/users";
+import { handleMcp } from "./lib/mcp";
 import {
   createAchievement,
   getAchievement,
@@ -47,17 +48,41 @@ export default {
         return html(dashboardPage(items));
       }
 
-      // --- Admin: provision users (invite-only) ---
-      if (pathname === "/admin/users" && req.method === "POST") {
+      // --- Admin: provision + manage users/keys (invite-only) ---
+      if (pathname.startsWith("/admin/")) {
         if (!hasValidAdminToken(req, env)) return json({ error: "unauthorized" }, 401);
-        const body = await req.json().catch(() => null);
-        if (!body || typeof body !== "object" || !(body as any).name || !(body as any).email) {
-          return json({ error: "name and email are required" }, 400);
+
+        if (pathname === "/admin/users" && req.method === "GET") {
+          return json({ users: await listUsers(env) });
         }
-        const { name, email } = body as { name: string; email: string };
-        const { user, apiToken, tempPassword } = await createUser(env, { name, email });
-        // Token + temp password are shown ONCE. Hand them to the user securely.
-        return json({ user, apiToken, tempPassword }, 201);
+        if (pathname === "/admin/users" && req.method === "POST") {
+          const body = await req.json().catch(() => null);
+          if (!body || typeof body !== "object" || !(body as any).name || !(body as any).email) {
+            return json({ error: "name and email are required" }, 400);
+          }
+          const { name, email } = body as { name: string; email: string };
+          const { user, apiToken, tempPassword } = await createUser(env, { name, email });
+          // Token + temp password are shown ONCE. Hand them to the user securely.
+          return json({ user, apiToken, tempPassword }, 201);
+        }
+        // POST /admin/users/:id/rotate-token -> issue a fresh API key, revoking the old one
+        const rotateMatch = pathname.match(/^\/admin\/users\/(\d+)\/rotate-token$/);
+        if (rotateMatch && req.method === "POST") {
+          const rotated = await rotateApiToken(env, Number(rotateMatch[1]));
+          return rotated ? json(rotated) : json({ error: "user not found" }, 404);
+        }
+        return json({ error: "not found" }, 404);
+      }
+
+      // --- Remote MCP endpoint (token-authenticated) ---
+      if (pathname === "/mcp") {
+        const userId = await resolveUserId(req, env);
+        if (!userId) {
+          return json({ error: "unauthorized" }, 401, {
+            "www-authenticate": 'Bearer realm="brag-tracker"',
+          });
+        }
+        return handleMcp(req, env, userId);
       }
 
       // --- API (per-user: bearer token OR session cookie) ---

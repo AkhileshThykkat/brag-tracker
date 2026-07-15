@@ -81,6 +81,26 @@ export async function createUser(
   return { user: toUser(row!), apiToken, tempPassword };
 }
 
+// List all users (no secrets). Admin only.
+export async function listUsers(env: Env): Promise<User[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT id, name, email, created_at FROM users ORDER BY id",
+  ).all<UserRow>();
+  return (results ?? []).map(toUser);
+}
+
+// Issue a fresh API token for an existing user, invalidating the old one.
+// Returns the new plaintext token ONCE, or null if the user doesn't exist.
+export async function rotateApiToken(env: Env, userId: number): Promise<{ apiToken: string } | null> {
+  const apiToken = generateApiToken();
+  const tokenHash = await hashApiToken(apiToken);
+  const res = await env.DB.prepare("UPDATE users SET api_token_hash = ? WHERE id = ?")
+    .bind(tokenHash, userId)
+    .run();
+  if (!res.meta.changes) return null;
+  return { apiToken };
+}
+
 // Resolve a bearer token -> user id (or null). Used by the MCP/API path.
 export async function userIdForToken(env: Env, token: string): Promise<number | null> {
   if (!token) return null;
