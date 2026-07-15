@@ -1,62 +1,83 @@
 # brag-tracker
 
-A password-protected achievement tracker so you never forget what you built. Claude Code logs your work automatically via an MCP server; you read/export it from a private dashboard for your résumé and LinkedIn.
+A password-protected, **multi-tenant** achievement tracker so you never forget what you built. Claude Code logs your work automatically via a remote MCP server; you read/export it from a private per-user dashboard for your résumé and LinkedIn.
 
-Nothing is entered by hand. As work gets done, Claude Code calls the MCP `log_achievement` tool, which writes to a Cloudflare Worker backed by a D1 (SQLite) database.
+Nothing is entered by hand. As work gets done, Claude Code calls the `log_achievement` MCP tool, which writes (scoped to your user) to a Cloudflare Worker backed by a D1 (SQLite) database. Invite-only: an admin provisions each user.
 
 ## Architecture
 
 ```
-Claude Code ──stdio──> MCP server (local, Node)
-                            │  HTTPS + Bearer API_TOKEN
-                            ▼
-                 Cloudflare Worker ──> D1 (SQLite)
-                    ├─ POST/GET/PATCH /api/achievements   (token OR session)
-                    ├─ GET  /api/export?format=resume|linkedin
-                    └─ /  dashboard  (password login → HMAC session cookie)
+Claude Code / any MCP client
+        │  HTTPS, Authorization: Bearer <user API token>
+        ▼
+Cloudflare Worker
+   ├─ POST /mcp                      remote MCP (JSON-RPC): initialize, tools/list, tools/call
+   ├─ POST/GET/PATCH /api/...        REST, per-user (token OR dashboard session)
+   ├─ /  dashboard                   per-user login (email + password) → HMAC session cookie
+   └─ /admin/...                     provisioning (ADMIN_TOKEN): create user, list, rotate key
+        │
+        ▼
+   D1 (SQLite)   users + achievements(user_id)
 ```
 
-- **Worker + D1** own the data and serve the dashboard. Free tier easily covers single-user use.
-- **MCP server** runs locally when Claude Code starts and exposes the logging tools.
-- **Two auth paths**: machines use `API_TOKEN` (Bearer); humans log into the dashboard with `DASHBOARD_PASSWORD`, getting a tamper-proof HMAC-signed cookie. `/api` accepts either.
+- **Multi-tenant:** every achievement carries a `user_id`; every query is scoped `WHERE user_id = ?`. Users never see each other's data.
+- **Two credentials per user:** an **API token** (bearer, for the MCP client) and a **dashboard password** (email + password login). The session cookie is `<userId>.<exp>.<hmac>` — user identity is inside the signed payload, so it can't be forged or swapped.
+- Free tier easily covers modest multi-user use.
 
 ## Sanitization rule
 
-The MCP tool descriptions instruct the model to record work in **generalized** terms that show skill without exposing proprietary or confidential system architecture. Keep it that way: the cloud DB should hold résumé-grade descriptions, not internal designs.
+The MCP tool descriptions instruct the model to record work in **generalized** terms that show skill without exposing proprietary or confidential system architecture. Keep it that way: the DB should hold résumé-grade descriptions, not internal designs.
 
-## Data model (`achievements`)
+## Data model
 
-`title, summary, what_i_did, impact, skills[], complexity, project, links[], status, occurred_on, created_at`
+`users(id, name, email, api_token_hash, password_hash, password_salt, created_at)`
 
-`status` ∈ `shipped | in-progress | prototype`. `skills` and `links` are JSON arrays.
+`achievements(id, user_id, title, summary, what_i_did, impact, skills[], complexity, project, links[], status, occurred_on, created_at)`
 
-## Setup / redeploy
+`status` ∈ `shipped | in-progress | prototype`. `skills`/`links` are JSON arrays.
+
+## Deploy / redeploy
 
 ```bash
-pnpm install                      # deps
-pnpm db:migrate:remote            # apply migrations to remote D1
-pnpm deploy                       # deploy the Worker
-pnpm mcp:build                    # bundle the MCP server -> dist/mcp-server.mjs
+pnpm install
+pnpm db:migrate:remote     # apply migrations to remote D1
+pnpm deploy                # deploy the Worker
 ```
 
 ### Secrets (set once, never committed)
 
 ```bash
-wrangler secret put API_TOKEN          # bearer token for the MCP server
-wrangler secret put SESSION_SECRET     # HMAC key for dashboard cookies
-wrangler secret put DASHBOARD_PASSWORD # dashboard login password
+wrangler secret put SESSION_SECRET   # HMAC key for dashboard cookies
+wrangler secret put ADMIN_TOKEN      # bearer token guarding /admin
 ```
 
 For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` (gitignored).
 
-### Register the MCP server in Claude Code
+## Provisioning users (admin, invite-only)
 
 ```bash
-claude mcp add brag-tracker --scope user \
-  --env BRAG_API_URL=https://brag-tracker.<subdomain>.workers.dev \
-  --env BRAG_API_TOKEN=<API_TOKEN> \
-  -- node "$HOME/Documents/Work/brag-tracker/dist/mcp-server.mjs"
+# Create a user — returns their API token + temp password ONCE
+curl -X POST https://<worker>/admin/users \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H "content-type: application/json" \
+  -d '{"name":"Alice","email":"alice@example.com"}'
+
+# List users (no secrets)
+curl https://<worker>/admin/users -H "Authorization: Bearer $ADMIN_TOKEN"
+
+# Rotate / revoke a user's API key (old token stops working immediately)
+curl -X POST https://<worker>/admin/users/<id>/rotate-token -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
+
+Hand each user their API token + temp password over a secure channel.
+
+## Connecting a Claude Code client (per user)
+
+```bash
+claude mcp add --transport http brag-tracker https://<worker>/mcp \
+  --scope user --header "Authorization: Bearer <your API token>"
+```
+
+A local **stdio** server (`src/mcp/server.ts` → `pnpm mcp:build`) is also kept for local use; point `BRAG_API_URL` at the Worker and `BRAG_API_TOKEN` at your personal token.
 
 ## MCP tools
 
@@ -69,4 +90,4 @@ claude mcp add brag-tracker --scope user \
 
 ## Dashboard
 
-Visit the Worker URL, log in with the dashboard password. Filter by text/project, and use **Copy résumé bullets** / **Copy LinkedIn post** to export ready-to-paste text.
+Visit the Worker URL, log in with your email + password. Filter by text/project, and use **Copy résumé bullets** / **Copy LinkedIn post** to export ready-to-paste text.
