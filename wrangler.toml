@@ -1,0 +1,13 @@
+name = "brag-tracker"
+main = "src/worker/index.ts"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brag_tracker"
+database_id = "8def16fa-6db1-4615-8001-94c34e2353d7"
+
+# Secrets (NOT set here — set via `wrangler secret put`):
+#   API_TOKEN          -> bearer token the MCP server uses to write/read via /api
+#   DASHBOARD_PASSWORD -> password for the human dashboard login
+#   SESSION_SECRET     -> HMAC key for signing dashboard session cookies

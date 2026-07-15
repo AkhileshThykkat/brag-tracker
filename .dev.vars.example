@@ -1,0 +1,5 @@
+# Copy to .dev.vars for local `wrangler dev`. .dev.vars is gitignored.
+# In production these are set with `wrangler secret put <NAME>`.
+API_TOKEN="dev-local-token-change-me"
+DASHBOARD_PASSWORD="dev-password-change-me"
+SESSION_SECRET="dev-session-secret-change-me"

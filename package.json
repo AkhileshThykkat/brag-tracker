@@ -1,0 +1,28 @@
+{
+  "name": "brag-tracker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Password-protected achievement tracker: Cloudflare Worker + D1 dashboard, fed by an MCP server so Claude Code logs work automatically.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply brag_tracker --local",
+    "db:migrate:remote": "wrangler d1 migrations apply brag_tracker --remote",
+    "mcp:build": "esbuild src/mcp/server.ts --bundle --platform=node --format=esm --outfile=dist/mcp-server.mjs --packages=external",
+    "mcp:start": "node dist/mcp-server.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241127.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.2",
+    "wrangler": "^4.111.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild", "workerd"]
+  }
+}

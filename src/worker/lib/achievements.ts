@@ -1,0 +1,156 @@
+import type { Achievement, AchievementInput, Env } from "../types";
+
+const VALID_STATUS = new Set(["shipped", "in-progress", "prototype"]);
+
+interface Row {
+  id: number;
+  title: string;
+  summary: string;
+  what_i_did: string;
+  impact: string;
+  skills: string;
+  complexity: string;
+  project: string;
+  links: string;
+  status: string;
+  occurred_on: string;
+  created_at: string;
+}
+
+function parseJsonArray(raw: string): any[] {
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+function rowToAchievement(row: Row): Achievement {
+  return {
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    what_i_did: row.what_i_did,
+    impact: row.impact,
+    skills: parseJsonArray(row.skills),
+    complexity: row.complexity,
+    project: row.project,
+    links: parseJsonArray(row.links),
+    status: row.status,
+    occurred_on: row.occurred_on,
+    created_at: row.created_at,
+  };
+}
+
+// Returns an error string, or null when valid.
+export function validateInput(input: Partial<AchievementInput>, requireCore: boolean): string | null {
+  if (requireCore) {
+    if (!input.title?.trim()) return "title is required";
+    if (!input.summary?.trim()) return "summary is required";
+  }
+  if (input.status !== undefined && !VALID_STATUS.has(input.status)) {
+    return `status must be one of ${[...VALID_STATUS].join(", ")}`;
+  }
+  if (input.occurred_on !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(input.occurred_on)) {
+    return "occurred_on must be YYYY-MM-DD";
+  }
+  if (input.skills !== undefined && !Array.isArray(input.skills)) return "skills must be an array";
+  if (input.links !== undefined && !Array.isArray(input.links)) return "links must be an array";
+  return null;
+}
+
+export async function listAchievements(
+  env: Env,
+  filters: { project?: string; skill?: string; status?: string } = {},
+): Promise<Achievement[]> {
+  const clauses: string[] = [];
+  const binds: unknown[] = [];
+  if (filters.project) {
+    clauses.push("project = ?");
+    binds.push(filters.project);
+  }
+  if (filters.status) {
+    clauses.push("status = ?");
+    binds.push(filters.status);
+  }
+  if (filters.skill) {
+    // skills is a JSON text array; LIKE match is good enough for a single-user tool.
+    clauses.push("skills LIKE ?");
+    binds.push(`%"${filters.skill}"%`);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
+  const sql = `SELECT * FROM achievements ${where} ORDER BY occurred_on DESC, id DESC`;
+  const { results } = await env.DB.prepare(sql).bind(...binds).all<Row>();
+  return (results ?? []).map(rowToAchievement);
+}
+
+export async function getAchievement(env: Env, id: number): Promise<Achievement | null> {
+  const row = await env.DB.prepare("SELECT * FROM achievements WHERE id = ?").bind(id).first<Row>();
+  return row ? rowToAchievement(row) : null;
+}
+
+export async function getManyAchievements(env: Env, ids: number[]): Promise<Achievement[]> {
+  if (ids.length === 0) return [];
+  const placeholders = ids.map(() => "?").join(",");
+  const sql = `SELECT * FROM achievements WHERE id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`;
+  const { results } = await env.DB.prepare(sql).bind(...ids).all<Row>();
+  return (results ?? []).map(rowToAchievement);
+}
+
+export async function createAchievement(env: Env, input: AchievementInput): Promise<Achievement> {
+  const occurred = input.occurred_on ?? new Date().toISOString().slice(0, 10);
+  const result = await env.DB.prepare(
+    `INSERT INTO achievements
+       (title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     RETURNING id`,
+  )
+    .bind(
+      input.title.trim(),
+      input.summary.trim(),
+      input.what_i_did ?? "",
+      input.impact ?? "",
+      JSON.stringify(input.skills ?? []),
+      input.complexity ?? "",
+      input.project ?? "",
+      JSON.stringify(input.links ?? []),
+      input.status ?? "shipped",
+      occurred,
+    )
+    .first<{ id: number }>();
+  const created = await getAchievement(env, result!.id);
+  return created!;
+}
+
+export async function updateAchievement(
+  env: Env,
+  id: number,
+  patch: Partial<AchievementInput>,
+): Promise<Achievement | null> {
+  const existing = await getAchievement(env, id);
+  if (!existing) return null;
+
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  const setField = (col: string, value: unknown) => {
+    sets.push(`${col} = ?`);
+    binds.push(value);
+  };
+
+  if (patch.title !== undefined) setField("title", patch.title.trim());
+  if (patch.summary !== undefined) setField("summary", patch.summary.trim());
+  if (patch.what_i_did !== undefined) setField("what_i_did", patch.what_i_did);
+  if (patch.impact !== undefined) setField("impact", patch.impact);
+  if (patch.skills !== undefined) setField("skills", JSON.stringify(patch.skills));
+  if (patch.complexity !== undefined) setField("complexity", patch.complexity);
+  if (patch.project !== undefined) setField("project", patch.project);
+  if (patch.links !== undefined) setField("links", JSON.stringify(patch.links));
+  if (patch.status !== undefined) setField("status", patch.status);
+  if (patch.occurred_on !== undefined) setField("occurred_on", patch.occurred_on);
+
+  if (sets.length === 0) return existing;
+  binds.push(id);
+  await env.DB.prepare(`UPDATE achievements SET ${sets.join(", ")} WHERE id = ?`).bind(...binds).run();
+  return getAchievement(env, id);
+}
