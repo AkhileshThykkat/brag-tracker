@@ -4,7 +4,7 @@ import { createSessionToken, readCookie, sessionCookie } from "./session";
 
 // In-worker Google OAuth (authorization-code + PKCE), mirroring PersonalBlog-CMS. No
 // Cloudflare Access / Zero Trust involved: this Worker runs the whole flow and mints its
-// own session cookie. The Google client is shared with the blog — only the redirect URI
+// own session cookie. The Google client is shared with the blog; only the redirect URI
 // (${SITE_URL}/auth/callback) differs.
 
 const STATE_COOKIE = "bt_oauth_state";
@@ -60,7 +60,7 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
 
   if (!code || !state || !storedState || !verifier || state !== storedState) {
     h.set("content-type", "text/plain; charset=utf-8");
-    return new Response("OAuth state error — try signing in again.", { status: 400, headers: h });
+    return new Response("OAuth state error. Try signing in again.", { status: 400, headers: h });
   }
 
   let claims: GoogleIdClaims;
@@ -82,6 +82,6 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
     env.JWT_SECRET,
   );
   h.append("Set-Cookie", sessionCookie(token, secure));
-  h.set("location", "/");
+  h.set("location", "/dashboard");
   return new Response(null, { status: 302, headers: h });
 }

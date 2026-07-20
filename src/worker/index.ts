@@ -20,11 +20,12 @@ import {
   blockedPage,
   dashboardPage,
   forbiddenPage,
+  landingPage,
   loggedOutPage,
   loginPage,
 } from "./lib/views";
 
-// Authenticated pages must never be cached — otherwise the browser can re-serve them
+// Authenticated pages must never be cached, otherwise the browser can re-serve them
 // after logout (back button / retyped URL).
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -44,8 +45,14 @@ export default {
         });
       }
 
-      // --- Dashboard (Google session) ---
+      // --- Landing / product intro (public, root) ---
       if (pathname === "/") {
+        const id = await identify(req, env);
+        return html(landingPage(Boolean(id) && !id?.blocked), 200, NO_STORE);
+      }
+
+      // --- Dashboard (Google session) ---
+      if (pathname === "/dashboard") {
         const id = await identify(req, env);
         if (!id) return html(loginPage(), 200, NO_STORE);
         if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
@@ -76,7 +83,7 @@ export default {
       }
 
       // --- Admin: manage users/keys (JSON API) ---
-      // Admin = the ADMIN_EMAIL Google identity (via Access) OR the ADMIN_TOKEN bearer.
+      // Admin = the ADMIN_EMAIL Google identity OR the ADMIN_TOKEN bearer.
       if (pathname.startsWith("/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "unauthorized" }, 401);
 
@@ -140,7 +147,7 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-// Admin = the ADMIN_EMAIL Google identity (via Access) OR the ADMIN_TOKEN bearer.
+// Admin = the ADMIN_EMAIL Google identity OR the ADMIN_TOKEN bearer.
 async function isAdmin(req: Request, env: Env): Promise<boolean> {
   if (hasValidAdminToken(req, env)) return true;
   const id = await identify(req, env);
