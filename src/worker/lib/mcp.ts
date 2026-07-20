@@ -2,8 +2,10 @@ import type { AchievementInput, Env } from "../types";
 import { json } from "./http";
 import {
   createAchievement,
+  deleteAchievement,
   getManyAchievements,
   listAchievements,
+  rearrangeByProject,
   updateAchievement,
   validateInput,
 } from "./achievements";
@@ -19,6 +21,9 @@ const SERVER_INFO = { name: "brag-tracker", version: "0.2.0" };
 const SANITIZE_NOTE =
   "IMPORTANT: describe the work in GENERALIZED terms that showcase skill without exposing proprietary/internal system architecture, secret module names, or confidential design.";
 
+const PROJECT_NOTE =
+  "ALWAYS confirm with the user which project this belongs to before calling. First call list_achievements to see existing project labels and reuse the matching one VERBATIM — do not invent a new label for work that belongs to an existing project. Only create a new project label when the user confirms it is genuinely new work.";
+
 const linkSchema = {
   type: "object",
   properties: { label: { type: "string" }, url: { type: "string" } },
@@ -30,6 +35,8 @@ const TOOLS = [
     name: "log_achievement",
     description:
       "Record a work achievement for the user's resume/LinkedIn. Call whenever a meaningful piece of work is completed. " +
+      PROJECT_NOTE +
+      " " +
       SANITIZE_NOTE,
     inputSchema: {
       type: "object",
@@ -40,7 +47,11 @@ const TOOLS = [
         impact: { type: "string", description: "Outcome / metrics" },
         skills: { type: "array", items: { type: "string" }, description: "Tech/tools/concepts shown" },
         complexity: { type: "string", description: "Why it was non-trivial" },
-        project: { type: "string", description: "Generic project label" },
+        project: {
+          type: "string",
+          description:
+            "Generic project label, confirmed with the user. Reuse an existing label verbatim when the work belongs to an existing project.",
+        },
         links: { type: "array", items: linkSchema },
         status: { type: "string", enum: ["shipped", "in-progress", "prototype"] },
         occurred_on: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "YYYY-MM-DD" },
@@ -62,7 +73,10 @@ const TOOLS = [
   },
   {
     name: "update_achievement",
-    description: "Update/enrich an existing achievement by id. Pass only fields to change. " + SANITIZE_NOTE,
+    description:
+      "Update/enrich an existing achievement by id. Pass only fields to change. " +
+      "Prefer updating an existing project's achievement over logging a new one for continued work on the same project. " +
+      SANITIZE_NOTE,
     inputSchema: {
       type: "object",
       properties: {
@@ -80,6 +94,22 @@ const TOOLS = [
       },
       required: ["id"],
     },
+  },
+  {
+    name: "delete_achievement",
+    description:
+      "Permanently delete an achievement by id. Use to remove duplicates or entries that were folded into another. This cannot be undone.",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "integer" } },
+      required: ["id"],
+    },
+  },
+  {
+    name: "rearrange_achievements",
+    description:
+      "Reorder all achievements so entries of the same project are grouped together (projects alphabetical, newest-first within each). Takes no arguments; operates on the existing entries and persists the new order.",
+    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "export_achievements",
@@ -132,6 +162,17 @@ async function callTool(env: Env, userId: number, name: string, args: any): Prom
       return updated
         ? textResult(`Updated achievement #${updated.id}: ${updated.title}`)
         : errorResult(`Achievement #${id} not found`);
+    }
+    case "delete_achievement": {
+      if (typeof args.id !== "number") return errorResult("id (number) is required");
+      const removed = await deleteAchievement(env, userId, args.id);
+      return removed
+        ? textResult(`Deleted achievement #${args.id}`)
+        : errorResult(`Achievement #${args.id} not found`);
+    }
+    case "rearrange_achievements": {
+      const reordered = await rearrangeByProject(env, userId);
+      return textResult(`Rearranged ${reordered} achievement(s), grouped by project.`);
     }
     case "export_achievements": {
       const format = args.format ?? "resume";

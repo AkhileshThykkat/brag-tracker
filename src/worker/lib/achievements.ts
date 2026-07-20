@@ -15,6 +15,7 @@ interface Row {
   status: string;
   occurred_on: string;
   created_at: string;
+  sort_order: number;
 }
 
 function parseJsonArray(raw: string): any[] {
@@ -81,7 +82,9 @@ export async function listAchievements(
     binds.push(`%"${filters.skill}"%`);
   }
   const where = `WHERE ${clauses.join(" AND ")}`;
-  const sql = `SELECT * FROM achievements ${where} ORDER BY occurred_on DESC, id DESC`;
+  // sort_order is the persisted rank set by rearrange (0 = unranked, floats to
+  // top); date/id break ties so a fresh DB with no ranks still reads newest-first.
+  const sql = `SELECT * FROM achievements ${where} ORDER BY sort_order ASC, occurred_on DESC, id DESC`;
   const { results } = await env.DB.prepare(sql).bind(...binds).all<Row>();
   return (results ?? []).map(rowToAchievement);
 }
@@ -99,6 +102,35 @@ export async function getManyAchievements(env: Env, userId: number, ids: number[
   const sql = `SELECT * FROM achievements WHERE user_id = ? AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`;
   const { results } = await env.DB.prepare(sql).bind(userId, ...ids).all<Row>();
   return (results ?? []).map(rowToAchievement);
+}
+
+// Tenant-scoped delete. Returns true if a row was actually removed (i.e. it
+// existed and belonged to this user), false otherwise — the WHERE user_id
+// guard means another tenant's id can never be touched.
+export async function deleteAchievement(env: Env, userId: number, id: number): Promise<boolean> {
+  const { meta } = await env.DB.prepare("DELETE FROM achievements WHERE id = ? AND user_id = ?")
+    .bind(id, userId)
+    .run();
+  return (meta.changes ?? 0) > 0;
+}
+
+// Re-cluster this user's achievements so entries of the same project sit
+// together (projects alphabetical, newest-first within each), and persist that
+// as sort_order 1..N. Returns the number of rows reordered.
+export async function rearrangeByProject(env: Env, userId: number): Promise<number> {
+  const { results } = await env.DB.prepare(
+    `SELECT id FROM achievements WHERE user_id = ?
+     ORDER BY project ASC, occurred_on DESC, id DESC`,
+  )
+    .bind(userId)
+    .all<{ id: number }>();
+  const ids = (results ?? []).map((r) => r.id);
+  if (ids.length === 0) return 0;
+
+  // One batch so the reorder is atomic — no half-ranked state if a write fails.
+  const stmt = env.DB.prepare("UPDATE achievements SET sort_order = ? WHERE id = ? AND user_id = ?");
+  await env.DB.batch(ids.map((id, i) => stmt.bind(i + 1, id, userId)));
+  return ids.length;
 }
 
 export async function createAchievement(

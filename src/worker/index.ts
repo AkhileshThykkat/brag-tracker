@@ -7,9 +7,11 @@ import { createUser, deleteUser, listUsers, rotateApiToken, setBlocked } from ".
 import { handleMcp } from "./lib/mcp";
 import {
   createAchievement,
+  deleteAchievement,
   getAchievement,
   getManyAchievements,
   listAchievements,
+  rearrangeByProject,
   updateAchievement,
   validateInput,
 } from "./lib/achievements";
@@ -175,6 +177,12 @@ async function handleApi(req: Request, env: Env, url: URL, userId: number): Prom
     return text(exportAs(format, items));
   }
 
+  // POST /api/rearrange -> cluster achievements by project, persist the order
+  if (pathname === "/api/rearrange" && req.method === "POST") {
+    const reordered = await rearrangeByProject(env, userId);
+    return json({ reordered });
+  }
+
   // /api/achievements/:id
   const idMatch = pathname.match(/^\/api\/achievements\/(\d+)$/);
   if (idMatch) {
@@ -190,6 +198,10 @@ async function handleApi(req: Request, env: Env, url: URL, userId: number): Prom
       if (err) return json({ error: err }, 400);
       const updated = await updateAchievement(env, userId, id, patch);
       return updated ? json(updated) : json({ error: "not found" }, 404);
+    }
+    if (req.method === "DELETE") {
+      const removed = await deleteAchievement(env, userId, id);
+      return removed ? json({ deleted: id }) : json({ error: "not found" }, 404);
     }
     return json({ error: "method not allowed" }, 405);
   }

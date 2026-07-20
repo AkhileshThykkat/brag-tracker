@@ -41,11 +41,16 @@ const linkSchema = z.object({ label: z.string(), url: z.string().url() });
 const SANITIZE_NOTE =
   "IMPORTANT: describe the work in GENERALIZED terms that showcase skill without exposing proprietary/internal system architecture, secret module names, or confidential design. e.g. 'built a prepaid wallet with a two-phase payment-webhook flow across two providers' — NOT internal component names or the end-to-end secret design.";
 
+const PROJECT_NOTE =
+  "ALWAYS confirm with the user which project this belongs to before calling. First call list_achievements to see existing project labels and reuse the matching one VERBATIM — do not invent a new label for work that belongs to an existing project. Only create a new project label when the user confirms it is genuinely new work.";
+
 const server = new McpServer({ name: "brag-tracker", version: "0.1.0" });
 
 server.tool(
   "log_achievement",
   "Record a work achievement for the user's resume/LinkedIn. Call this whenever a meaningful piece of work is completed (a feature shipped, a hard bug fixed, a system designed, a refactor landed). " +
+    PROJECT_NOTE +
+    " " +
     SANITIZE_NOTE,
   {
     title: z.string().describe("Short name of the achievement"),
@@ -54,7 +59,7 @@ server.tool(
     impact: z.string().optional().describe("Outcome / metrics (use numbers when known)"),
     skills: z.array(z.string()).optional().describe("Tech, tools, and concepts demonstrated"),
     complexity: z.string().optional().describe("Why this was non-trivial (counters 'it was simple')"),
-    project: z.string().optional().describe("Generic project label, no confidential names"),
+    project: z.string().optional().describe("Generic project label, confirmed with the user; reuse an existing label verbatim for existing projects. No confidential names."),
     links: z.array(linkSchema).optional().describe("PR/commit/doc links: {label, url}"),
     status: z.enum(["shipped", "in-progress", "prototype"]).optional(),
     occurred_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("YYYY-MM-DD; defaults to today"),
@@ -83,7 +88,9 @@ server.tool(
 
 server.tool(
   "update_achievement",
-  "Update or enrich an existing achievement by id. Only pass the fields you want to change. " + SANITIZE_NOTE,
+  "Update or enrich an existing achievement by id. Only pass the fields you want to change. " +
+    "Prefer updating an existing project's achievement over logging a new one for continued work on the same project. " +
+    SANITIZE_NOTE,
   {
     id: z.number().int().positive(),
     title: z.string().optional(),
@@ -100,6 +107,28 @@ server.tool(
   async ({ id, ...patch }) => {
     const updated = await api(`/api/achievements/${id}`, "PATCH", patch);
     return { content: [{ type: "text", text: `Updated achievement #${updated.id}: ${updated.title}` }] };
+  },
+);
+
+server.tool(
+  "delete_achievement",
+  "Permanently delete an achievement by id. Use to remove duplicates or entries folded into another. This cannot be undone.",
+  {
+    id: z.number().int().positive(),
+  },
+  async ({ id }) => {
+    await api(`/api/achievements/${id}`, "DELETE");
+    return { content: [{ type: "text", text: `Deleted achievement #${id}` }] };
+  },
+);
+
+server.tool(
+  "rearrange_achievements",
+  "Reorder all achievements so entries of the same project are grouped together (projects alphabetical, newest-first within each). Takes no arguments; operates on the existing entries and persists the new order.",
+  {},
+  async () => {
+    const res = await api("/api/rearrange", "POST", {});
+    return { content: [{ type: "text", text: `Rearranged ${res.reordered} achievement(s), grouped by project.` }] };
   },
 );
 
