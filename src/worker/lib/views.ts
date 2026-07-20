@@ -308,6 +308,19 @@ export function blockedPage(email: string): string {
   );
 }
 
+// After sign-out. Deliberately does NOT bounce to /auth/google, else Google SSO would
+// silently re-authenticate and it'd look like logout did nothing.
+export function loggedOutPage(): string {
+  return page(
+    "brag-tracker",
+    `<div class="panel" style="text-align:center">
+      <h1>Signed out</h1>
+      <div class="note">Your session on this device is cleared.</div>
+      <a class="btn primary" href="/auth/google" style="display:inline-block;margin-top:14px">sign back in</a>
+    </div>`,
+  );
+}
+
 // A signed-in non-admin hit an admin-only page.
 export function forbiddenPage(): string {
   return page(

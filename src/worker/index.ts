@@ -14,7 +14,14 @@ import {
   validateInput,
 } from "./lib/achievements";
 import { exportAs } from "./lib/exporters";
-import { accountPage, adminPage, blockedPage, dashboardPage, forbiddenPage } from "./lib/views";
+import {
+  accountPage,
+  adminPage,
+  blockedPage,
+  dashboardPage,
+  forbiddenPage,
+  loggedOutPage,
+} from "./lib/views";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -26,7 +33,9 @@ export default {
       if (pathname === "/auth/google") return startGoogleLogin(env);
       if (pathname === "/auth/callback") return handleGoogleCallback(req, env);
       if (pathname === "/auth/logout") {
-        return redirect("/", { "set-cookie": clearSessionCookie(env.SITE_URL.startsWith("https://")) });
+        return html(loggedOutPage(), 200, {
+          "set-cookie": clearSessionCookie(env.SITE_URL.startsWith("https://")),
+        });
       }
 
       // --- Dashboard (Google session) ---
