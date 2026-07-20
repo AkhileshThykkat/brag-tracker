@@ -308,6 +308,20 @@ export function blockedPage(email: string): string {
   );
 }
 
+// Login landing. Protected routes render THIS (not an auto-redirect to /auth/google) when
+// there's no session, so typing a URL after logout can't silently re-auth via Google SSO.
+export function loginPage(): string {
+  return page(
+    "brag-tracker",
+    `<div class="panel" style="text-align:center">
+      <div class="ey" style="text-align:center">// brag-tracker</div>
+      <h1>Sign in</h1>
+      <div class="note">Your private achievement dashboard, logged by Claude Code.</div>
+      <a class="btn primary" href="/auth/google" style="display:inline-block;margin-top:14px">sign in with Google</a>
+    </div>`,
+  );
+}
+
 // After sign-out. Deliberately does NOT bounce to /auth/google, else Google SSO would
 // silently re-authenticate and it'd look like logout did nothing.
 export function loggedOutPage(): string {

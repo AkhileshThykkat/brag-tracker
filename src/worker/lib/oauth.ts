@@ -33,6 +33,9 @@ export function startGoogleLogin(env: Env): Response {
   const state = generateState();
   const verifier = generateCodeVerifier();
   const url = google(env).createAuthorizationURL(state, verifier, ["openid", "profile", "email"]);
+  // Force the Google account chooser instead of silent SSO, so signing out actually
+  // keeps the user out until they deliberately pick an account again.
+  url.searchParams.set("prompt", "select_account");
 
   const h = new Headers({ location: url.toString() });
   h.append("Set-Cookie", cookie(STATE_COOKIE, state, 600, secure));

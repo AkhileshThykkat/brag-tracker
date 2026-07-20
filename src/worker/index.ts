@@ -1,5 +1,5 @@
 import type { AchievementInput, Env } from "./types";
-import { html, json, redirect, text } from "./lib/http";
+import { html, json, text } from "./lib/http";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
 import { handleGoogleCallback, startGoogleLogin } from "./lib/oauth";
 import { clearSessionCookie } from "./lib/session";
@@ -21,7 +21,12 @@ import {
   dashboardPage,
   forbiddenPage,
   loggedOutPage,
+  loginPage,
 } from "./lib/views";
+
+// Authenticated pages must never be cached — otherwise the browser can re-serve them
+// after logout (back button / retyped URL).
+const NO_STORE = { "cache-control": "no-store" };
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -34,6 +39,7 @@ export default {
       if (pathname === "/auth/callback") return handleGoogleCallback(req, env);
       if (pathname === "/auth/logout") {
         return html(loggedOutPage(), 200, {
+          ...NO_STORE,
           "set-cookie": clearSessionCookie(env.SITE_URL.startsWith("https://")),
         });
       }
@@ -41,32 +47,32 @@ export default {
       // --- Dashboard (Google session) ---
       if (pathname === "/") {
         const id = await identify(req, env);
-        if (!id) return redirect("/auth/google");
-        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403);
+        if (!id) return html(loginPage(), 200, NO_STORE);
+        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
         const items = await listAchievements(env, id.userId);
-        return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }));
+        return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
       }
 
       // --- Account: your email + self-service API token rotation ---
       if (pathname === "/account" || pathname === "/account/rotate-token") {
         const id = await identify(req, env);
-        if (!id) return redirect("/auth/google");
-        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403);
+        if (!id) return html(loginPage(), 200, NO_STORE);
+        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
         const ctx = { email: id.email, isAdmin: id.isAdmin };
-        if (pathname === "/account") return html(accountPage(ctx));
+        if (pathname === "/account") return html(accountPage(ctx), 200, NO_STORE);
         // POST /account/rotate-token
         if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
         const rotated = await rotateApiToken(env, id.userId);
-        return html(accountPage(ctx, { newToken: rotated?.apiToken }));
+        return html(accountPage(ctx, { newToken: rotated?.apiToken }), 200, NO_STORE);
       }
 
       // --- Admin console (HTML) ---
       if (pathname === "/admin" || pathname === "/admin/") {
         const id = await identify(req, env);
-        if (!id) return redirect("/auth/google");
-        if (!(await isAdmin(req, env))) return html(forbiddenPage(), 403);
+        if (!id) return html(loginPage(), 200, NO_STORE);
+        if (!(await isAdmin(req, env))) return html(forbiddenPage(), 403, NO_STORE);
         const users = await listUsers(env);
-        return html(adminPage(users, { email: id.email, isAdmin: true }));
+        return html(adminPage(users, { email: id.email, isAdmin: true }), 200, NO_STORE);
       }
 
       // --- Admin: manage users/keys (JSON API) ---
