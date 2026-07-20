@@ -71,6 +71,15 @@ export function accountPage(opts: { error?: string; ok?: boolean } = {}): string
 </div></body></html>`;
 }
 
+// No valid Cloudflare Access identity — Access likely isn't configured for this path yet.
+export function accessNotConfiguredPage(): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Brag Tracker</title><style>${STYLE}</style></head>
+<body><div class="login-box" style="text-align:center">
+  <h1>Sign in required</h1>
+  <div class="field">This dashboard is protected by Cloudflare Access. If you reached this page, Access may not be configured for this route yet.</div>
+</div></body></html>`;
+}
+
 function card(a: Achievement): string {
   const skills = a.skills.map((s) => `<span class="tag">${esc(s)}</span>`).join("");
   const links = a.links

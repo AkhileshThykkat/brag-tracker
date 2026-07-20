@@ -1,13 +1,7 @@
 import type { AchievementInput, Env } from "./types";
-import { html, json, redirect, text } from "./lib/http";
-import {
-  clearSessionCookie,
-  createSessionCookie,
-  hasValidAdminToken,
-  resolveUserId,
-  sessionUserId,
-} from "./lib/auth";
-import { changePassword, createUser, listUsers, rotateApiToken, verifyLogin } from "./lib/users";
+import { html, json, text } from "./lib/http";
+import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
+import { createUser, deleteUser, listUsers, rotateApiToken } from "./lib/users";
 import { handleMcp } from "./lib/mcp";
 import {
   createAchievement,
@@ -18,7 +12,7 @@ import {
   validateInput,
 } from "./lib/achievements";
 import { exportAs } from "./lib/exporters";
-import { accountPage, dashboardPage, loginPage } from "./lib/views";
+import { accessNotConfiguredPage, dashboardPage } from "./lib/views";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -26,53 +20,20 @@ export default {
     const { pathname } = url;
 
     try {
-      // --- Dashboard auth pages ---
-      if (pathname === "/login" && req.method === "GET") return html(loginPage());
-      if (pathname === "/login" && req.method === "POST") {
-        const form = await req.formData();
-        const email = String(form.get("email") ?? "");
-        const password = String(form.get("password") ?? "");
-        const user = await verifyLogin(env, email, password);
-        if (!user) return html(loginPage("Wrong email or password"), 401);
-        return redirect("/", { "set-cookie": await createSessionCookie(env, user.id) });
-      }
-      if (pathname === "/logout") {
-        return redirect("/login", { "set-cookie": clearSessionCookie() });
-      }
-
-      // --- Account: self-service password change (session-gated) ---
-      if (pathname === "/account" || pathname === "/account/password") {
-        const userId = await sessionUserId(req, env);
-        if (!userId) return redirect("/login");
-        if (pathname === "/account") return html(accountPage());
-        // POST /account/password
-        const form = await req.formData();
-        const current = String(form.get("current") ?? "");
-        const next = String(form.get("next") ?? "");
-        const confirm = String(form.get("confirm") ?? "");
-        if (next !== confirm) return html(accountPage({ error: "New passwords do not match" }), 400);
-        const result = await changePassword(env, userId, current, next);
-        if (result === "ok") return html(accountPage({ ok: true }));
-        const msg =
-          result === "wrong-current"
-            ? "Current password is incorrect"
-            : result === "too-short"
-              ? "New password must be at least 8 characters"
-              : "Could not change password";
-        return html(accountPage({ error: msg }), 400);
-      }
-
-      // --- Dashboard (human, cookie-gated) ---
+      // --- Dashboard (Google via Cloudflare Access) ---
+      // CF Access authenticates at the edge and injects a signed JWT; identify()
+      // verifies it in-Worker and maps the email to a tenant.
       if (pathname === "/") {
-        const userId = await sessionUserId(req, env);
-        if (!userId) return redirect("/login");
-        const items = await listAchievements(env, userId);
+        const id = await identify(req, env);
+        if (!id) return html(accessNotConfiguredPage(), 401);
+        const items = await listAchievements(env, id.userId);
         return html(dashboardPage(items));
       }
 
-      // --- Admin: provision + manage users/keys (invite-only) ---
+      // --- Admin: provision + manage users/keys ---
+      // Admin = the ADMIN_EMAIL Google identity (via Access) OR the ADMIN_TOKEN bearer.
       if (pathname.startsWith("/admin/")) {
-        if (!hasValidAdminToken(req, env)) return json({ error: "unauthorized" }, 401);
+        if (!(await isAdmin(req, env))) return json({ error: "unauthorized" }, 401);
 
         if (pathname === "/admin/users" && req.method === "GET") {
           return json({ users: await listUsers(env) });
@@ -92,6 +53,12 @@ export default {
         if (rotateMatch && req.method === "POST") {
           const rotated = await rotateApiToken(env, Number(rotateMatch[1]));
           return rotated ? json(rotated) : json({ error: "user not found" }, 404);
+        }
+        // DELETE /admin/users/:id -> remove a user and all their achievements
+        const delMatch = pathname.match(/^\/admin\/users\/(\d+)$/);
+        if (delMatch && req.method === "DELETE") {
+          const removed = await deleteUser(env, Number(delMatch[1]));
+          return removed ? json({ deleted: true }) : json({ error: "user not found" }, 404);
         }
         return json({ error: "not found" }, 404);
       }
@@ -120,6 +87,13 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+// Admin = the ADMIN_EMAIL Google identity (via Access) OR the ADMIN_TOKEN bearer.
+async function isAdmin(req: Request, env: Env): Promise<boolean> {
+  if (hasValidAdminToken(req, env)) return true;
+  const id = await identify(req, env);
+  return Boolean(id?.isAdmin);
+}
 
 async function handleApi(req: Request, env: Env, url: URL, userId: number): Promise<Response> {
   const { pathname, searchParams } = url;

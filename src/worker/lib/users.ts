@@ -39,13 +39,6 @@ async function pbkdf2(password: string, saltHex: string): Promise<string> {
   return toHex(bits);
 }
 
-function safeEqualHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 interface UserRow {
   id: number;
   name: string;
@@ -89,6 +82,16 @@ export async function listUsers(env: Env): Promise<User[]> {
   return (results ?? []).map(toUser);
 }
 
+// Admin: remove a user and all their achievements. Returns true if a row was deleted.
+// Batched so the achievements go first and the whole thing runs as one D1 transaction.
+export async function deleteUser(env: Env, userId: number): Promise<boolean> {
+  const [, userRes] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM achievements WHERE user_id = ?").bind(userId),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+  ]);
+  return (userRes.meta.changes ?? 0) > 0;
+}
+
 // Issue a fresh API token for an existing user, invalidating the old one.
 // Returns the new plaintext token ONCE, or null if the user doesn't exist.
 export async function rotateApiToken(env: Env, userId: number): Promise<{ apiToken: string } | null> {
@@ -111,40 +114,26 @@ export async function userIdForToken(env: Env, token: string): Promise<number | 
   return row?.id ?? null;
 }
 
-export type ChangePasswordResult = "ok" | "not-found" | "wrong-current" | "too-short";
-
-// Self-service password change. Verifies the current password before setting a new one.
-export async function changePassword(
-  env: Env,
-  userId: number,
-  current: string,
-  next: string,
-): Promise<ChangePasswordResult> {
-  if (next.length < 8) return "too-short";
-  const row = await env.DB.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?")
-    .bind(userId)
-    .first<{ password_hash: string; password_salt: string }>();
-  if (!row) return "not-found";
-
-  const currentHash = await pbkdf2(current, row.password_salt);
-  if (!safeEqualHex(currentHash, row.password_hash)) return "wrong-current";
-
-  const salt = randomHex(16);
-  const hash = await pbkdf2(next, salt);
-  await env.DB.prepare("UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?")
-    .bind(hash, salt, userId)
-    .run();
-  return "ok";
+// Resolve a verified email -> user id (or null). Used by the Cloudflare Access path.
+export async function userIdForEmail(env: Env, email: string): Promise<number | null> {
+  const row = await env.DB.prepare("SELECT id FROM users WHERE email = ?")
+    .bind(email.trim().toLowerCase())
+    .first<{ id: number }>();
+  return row?.id ?? null;
 }
 
-// Verify dashboard login -> user (or null). Used by POST /login.
-export async function verifyLogin(env: Env, email: string, password: string): Promise<User | null> {
+// Get the user id for an email, creating a minimal account if absent. Used ONLY for the
+// admin's own first Google login — everyone else is provisioned explicitly via /admin.
+// password_hash/password_salt keep their '' defaults; login is Google-only now.
+export async function ensureUser(env: Env, email: string, name: string): Promise<number> {
+  const existing = await userIdForEmail(env, email);
+  if (existing) return existing;
+  const apiToken = generateApiToken();
+  const tokenHash = await hashApiToken(apiToken);
   const row = await env.DB.prepare(
-    "SELECT id, name, email, password_hash, password_salt, created_at FROM users WHERE email = ?",
+    "INSERT INTO users (name, email, api_token_hash) VALUES (?, ?, ?) RETURNING id",
   )
-    .bind(email.trim().toLowerCase())
-    .first<UserRow>();
-  if (!row || !row.password_salt) return null;
-  const candidate = await pbkdf2(password, row.password_salt);
-  return safeEqualHex(candidate, row.password_hash) ? toUser(row) : null;
+    .bind(name.trim(), email.trim().toLowerCase(), tokenHash)
+    .first<{ id: number }>();
+  return row!.id;
 }

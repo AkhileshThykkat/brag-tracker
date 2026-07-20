@@ -1,7 +1,10 @@
 export interface Env {
   DB: D1Database;
-  SESSION_SECRET: string; // HMAC key for dashboard session cookies
-  ADMIN_TOKEN: string; // bearer token guarding /admin (user provisioning)
+  ADMIN_TOKEN: string; // bearer token guarding /admin (scripted provisioning path)
+  // Cloudflare Access (Zero Trust) — dashboard identity via Google, verified in-Worker.
+  ACCESS_TEAM_DOMAIN: string; // e.g. "yourteam.cloudflareaccess.com" — used for JWKS + iss
+  ACCESS_AUD: string; // Access application AUD tag (from the Zero Trust dashboard)
+  ADMIN_EMAIL: string; // the one Google email granted admin
 }
 
 export interface User {
