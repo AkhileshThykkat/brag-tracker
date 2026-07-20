@@ -127,7 +127,8 @@ tr.blocked td{opacity:.55}
 .lx-hero .tagline{font-size:16.5px;color:var(--dim);max-width:52ch;line-height:1.6}
 .lx-trust{margin-top:20px;font-size:12px;color:var(--dim)}
 .lx-card{margin:0;transform:rotate(-.7deg)}
-.lx-cardbody{opacity:1;transition:opacity .38s ease}
+.lx-cardbody{opacity:1;transition:opacity .38s ease;min-height:232px;display:flex;flex-direction:column}
+.lx-cardbody .field:last-child{margin-top:auto;padding-top:6px}
 .lx-caption{margin-top:12px;font-size:11px;color:var(--dim);text-align:center}
 .lx-loop{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin-top:24px}
 .lx-step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -443,9 +444,9 @@ export function landingPage(signedIn = false): string {
       <div class="section-tag">// raw work to résumé</div>
       <h2>It writes the polished version for you.</h2>
       <div class="lx-ba">
-        <div class="lx-bacol"><div class="lx-bah mono">what you actually did</div><div class="lx-raw mono">git commit -m "add hnsw vector search + llm tie-breaker to router"</div></div>
+        <div class="lx-bacol"><div class="lx-bah mono">what you actually did</div><div class="lx-raw mono">git commit -m "add idempotency keys + retry backoff to payment webhooks"</div></div>
         <div class="lx-baarrow mono">→</div>
-        <div class="lx-bacol"><div class="lx-bah mono">what lands on your résumé</div><div class="field" style="margin:0">Built a tiered AI message-routing engine with pgvector HNSW search and an LLM tie-breaker, adding semantic matching while cutting classification cost.</div></div>
+        <div class="lx-bacol"><div class="lx-bah mono">what lands on your résumé</div><div class="field" style="margin:0">Hardened the payment webhook pipeline with idempotency keys and bounded retries, removing duplicate charges when providers retry.</div></div>
       </div>
     </div></section>
 
