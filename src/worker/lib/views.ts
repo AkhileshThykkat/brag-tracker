@@ -127,6 +127,7 @@ tr.blocked td{opacity:.55}
 .lx-hero .tagline{font-size:16.5px;color:var(--dim);max-width:52ch;line-height:1.6}
 .lx-trust{margin-top:20px;font-size:12px;color:var(--dim)}
 .lx-card{margin:0;transform:rotate(-.7deg)}
+.lx-cardbody{opacity:1;transition:opacity .38s ease}
 .lx-caption{margin-top:12px;font-size:11px;color:var(--dim);text-align:center}
 .lx-loop{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin-top:24px}
 .lx-step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
@@ -389,15 +390,41 @@ export function landingPage(signedIn = false): string {
         <div class="lx-trust mono">google sign-in · private per user · export anytime</div>
       </div>
       <div>
-        <div class="card lx-card">
-          <h2>Tiered AI message-routing engine <span class="pill in-progress">in-progress</span></h2>
-          <div class="meta">2026-07-16 · AI Bot</div>
-          <div class="field">A layered, cost-aware AI ingestion engine that routes inbound messages through progressively pricier classification tiers.</div>
-          <div class="field"><b>impact</b> Adds semantic matching while keeping cheap-path cost near zero.</div>
-          <div class="field"><span class="tag">Python</span><span class="tag">pgvector</span><span class="tag">HNSW</span><span class="tag">LLM</span></div>
-        </div>
-        <div class="lx-caption mono">// an entry Claude logged, straight from your dashboard</div>
+        <div class="card lx-card"><div id="lxBody" class="lx-cardbody">
+          <h2>Zero-downtime schema migration <span class="pill shipped">shipped</span></h2>
+          <div class="meta">2026-05-12 · Payments</div>
+          <div class="field">Moved a 40M-row table to a new schema behind a dual-write toggle, with no downtime.</div>
+          <div class="field"><b>impact</b> Cut read latency about 35% and unblocked the new billing flow.</div>
+          <div class="field"><span class="tag">Postgres</span><span class="tag">Migrations</span><span class="tag">Backfills</span></div>
+        </div></div>
+        <div class="lx-caption mono">// sample entries, the way Claude logs them</div>
       </div>
+      <script>
+        var S=[
+          {t:'Zero-downtime schema migration',st:'shipped',d:'2026-05-12',p:'Payments',s:'Moved a 40M-row table to a new schema behind a dual-write toggle, with no downtime.',i:'Cut read latency about 35% and unblocked the new billing flow.',g:['Postgres','Migrations','Backfills']},
+          {t:'Realtime presence in the editor',st:'in-progress',d:'2026-06-03',p:'Editor',s:'Added live cursors and presence over WebSockets with a room per document.',i:'Multiplayer editing now feels instant for dozens of concurrent users.',g:['WebSockets','Durable Objects','CRDT']},
+          {t:'Halved the CI pipeline',st:'shipped',d:'2026-04-21',p:'Platform',s:'Parallelized the test suite and cached dependencies across jobs.',i:'Dropped CI from 18 to 8 minutes, faster merges for the whole team.',g:['CI/CD','Caching','DX']},
+          {t:'Realtime fraud scoring',st:'prototype',d:'2026-07-01',p:'Risk',s:'Built a streaming feature pipeline that scores each transaction as it lands.',i:'Caught three times more fraud in a shadow test with no added latency.',g:['Python','Streaming','ML']}
+        ];
+        (function(){
+          var el=document.getElementById('lxBody');
+          if(!el)return;
+          function render(x){
+            var tags=x.g.map(function(v){return '<span class="tag">'+v+'</span>';}).join('');
+            return '<h2>'+x.t+' <span class="pill '+x.st+'">'+x.st+'</span></h2>'+
+              '<div class="meta">'+x.d+' · '+x.p+'</div>'+
+              '<div class="field">'+x.s+'</div>'+
+              '<div class="field"><b>impact</b> '+x.i+'</div>'+
+              '<div class="field">'+tags+'</div>';
+          }
+          if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+          var i=0;
+          setInterval(function(){
+            el.style.opacity='0';
+            setTimeout(function(){i=(i+1)%S.length;el.innerHTML=render(S[i]);el.style.opacity='1';},380);
+          },3600);
+        })();
+      </script>
     </div></section>
 
     <section class="band" id="loop"><div class="wrap">
