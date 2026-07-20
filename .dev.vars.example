@@ -1,15 +1,17 @@
 # Copy to .dev.vars for local `wrangler dev`. .dev.vars is gitignored.
 # In production these are set with `wrangler secret put <NAME>` (NOT here).
 
-ADMIN_TOKEN="dev-admin-token-change-me"          # bearer for scripted POST /admin/users
-ADMIN_EMAIL="you@example.com"                     # the Google email granted admin
+ADMIN_TOKEN="dev-admin-token-change-me"   # bearer for scripted POST /admin/users
+ADMIN_EMAIL="you@example.com"             # the Google email granted admin
+JWT_SECRET="dev-jwt-secret-change-me"     # HS256 key for the session cookie
+SITE_URL="http://localhost:8787"          # OAuth redirect base (https://... in prod)
 
-# --- Cloudflare Access (production) ---
-# Leave BOTH unset locally so the DEV_EMAIL fallback below works. Set them in prod.
-# ACCESS_TEAM_DOMAIN="yourteam.cloudflareaccess.com"
-# ACCESS_AUD="<application-audience-tag>"
+# --- Google OAuth (production) ---
+# Leave BOTH unset locally so the DEV_EMAIL fallback works. Set them in prod.
+# GOOGLE_CLIENT_ID="....apps.googleusercontent.com"
+# GOOGLE_CLIENT_SECRET="..."
 
 # --- LOCAL DEV ONLY ---
-# Stand-in identity while Access is unset, so the dashboard is reachable under
-# `wrangler dev`. Ignored the moment ACCESS_TEAM_DOMAIN is set. NEVER put this in prod.
+# Stand-in identity so the dashboard is reachable without a real Google login.
+# Ignored the moment GOOGLE_CLIENT_ID is set. NEVER put this in prod.
 DEV_EMAIL="you@example.com"

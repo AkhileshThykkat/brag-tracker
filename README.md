@@ -7,28 +7,24 @@ Nothing is entered by hand. As work gets done, Claude Code calls the `log_achiev
 ## Architecture
 
 ```
-Claude Code / any MCP client                     Browser (dashboard)
-        │  HTTPS, Bearer <user API token>                │  Google login
-        ▼                                                ▼
-                          Cloudflare Access (Zero Trust)
-                          verifies Google identity, injects a signed JWT
-                                                 │
-        ┌────────────────────────────────────────┘
-        ▼
+Claude Code / any MCP client                 Browser (dashboard)
+        │  HTTPS, Bearer <user API token>            │
+        ▼                                            ▼
 Cloudflare Worker
-   ├─ POST /mcp              remote MCP (JSON-RPC)          — bearer token   (Access: bypass)
-   ├─ .../api/...            REST, per-user                 — bearer OR Access (Access: bypass)
-   ├─ /  /account            dashboard                      — Google via Access
-   ├─ /admin                 admin console (block/delete)   — ADMIN_EMAIL via Access
-   └─ /admin/...             admin JSON API                 — ADMIN_EMAIL OR ADMIN_TOKEN
+   ├─ /auth/google|callback|logout   in-worker Google OAuth → signed session cookie
+   ├─ POST /mcp                      remote MCP (JSON-RPC)         — bearer token
+   ├─ .../api/...                    REST, per-user                — bearer OR session
+   ├─ /  /account                    dashboard                     — Google session
+   ├─ /admin                         admin console (block/delete)  — ADMIN_EMAIL session
+   └─ /admin/...                     admin JSON API                — ADMIN_EMAIL OR ADMIN_TOKEN
         │
         ▼
    D1 (SQLite)   users + achievements(user_id)
 ```
 
 - **Multi-tenant:** every achievement carries a `user_id`; every query is scoped `WHERE user_id = ?`. Users never see each other's data.
-- **Dashboard identity = Google via Cloudflare Access.** Access authenticates at the edge and forwards a signed JWT (`Cf-Access-Jwt-Assertion`). The Worker **independently verifies** that JWT (`jose`, against the team JWKS, checking `iss`/`aud`/`exp`) and maps the email to a tenant — so a request can't reach a tenant without a valid Access token even if edge ordering ever slipped.
-- **MCP/API identity = per-user bearer token.** These paths are *bypassed* in Access (an MCP client can't do an interactive Google login) and authenticated by the token instead.
+- **Dashboard identity = Google via in-worker OAuth** (`arctic`, authorization-code + PKCE — the same mechanism as `PersonalBlog-CMS`, no Cloudflare Access needed). After the code exchange the Worker trusts the email only if Google marks it verified, then mints an **HS256 session cookie** (`jose`, signed with `JWT_SECRET`). Identity is inside the signed payload, so it can't be forged.
+- **MCP/API identity = per-user bearer token.**
 - **Admin** is the single `ADMIN_EMAIL` (via Google) or the `ADMIN_TOKEN` bearer (for scripts). The admin can never be blocked out of their own app.
 
 ## Sanitization rule
@@ -54,26 +50,28 @@ pnpm deploy                # deploy the Worker
 ### Secrets (set once, never committed)
 
 ```bash
-wrangler secret put ADMIN_TOKEN         # bearer for scripted /admin provisioning
-wrangler secret put ADMIN_EMAIL         # the Google email granted admin
-wrangler secret put ACCESS_TEAM_DOMAIN  # "<team>.cloudflareaccess.com"
-wrangler secret put ACCESS_AUD          # the Access application's Audience (AUD) tag
+wrangler secret put ADMIN_TOKEN           # bearer for scripted /admin provisioning
+wrangler secret put ADMIN_EMAIL           # the Google email granted admin
+wrangler secret put GOOGLE_CLIENT_ID      # Google OAuth client id (shared with the blog)
+wrangler secret put GOOGLE_CLIENT_SECRET  # Google OAuth client secret
+wrangler secret put JWT_SECRET            # HS256 key for the session cookie (random)
+wrangler secret put SITE_URL              # https://bragtracker.akhileshthykkat.in
 ```
 
-For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` (gitignored). Locally, leave `ACCESS_*` unset and set `DEV_EMAIL` — it stands in for the Access identity so the dashboard is reachable. `DEV_EMAIL` is ignored the moment `ACCESS_TEAM_DOMAIN` is set, so it can never become a production backdoor.
+For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` (gitignored). Locally, leave `GOOGLE_CLIENT_*` unset and set `DEV_EMAIL` — it stands in for the login so the dashboard is reachable without a real Google round-trip. `DEV_EMAIL` is ignored the moment `GOOGLE_CLIENT_ID` is set, so it can never become a production backdoor.
 
-## Google sign-in via Cloudflare Access (one-time setup)
+## Google sign-in setup (one-time)
 
-The dashboard is protected by a **Cloudflare Access** application; `/mcp` and `/api` are **bypassed** so bearer tokens still work.
+The Worker runs the whole OAuth flow itself — no Cloudflare Access / Zero Trust.
 
-1. **Reuse an existing Google OAuth client** (e.g. the one from `PersonalBlog-CMS`) or create one in Google Cloud Console → *Credentials → OAuth client ID → Web application*. Add this redirect URI to it:
-   `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`
-2. **Zero Trust → Settings → Authentication → Login methods → Add → Google**, pasting that client's ID + secret. (Same key as the blog — one Google client can serve both.)
-3. **Zero Trust → Access → Applications → Add → Self-hosted**, domain = your Worker hostname (e.g. `bragtracker.example.com`):
-   - **Protect the dashboard:** leave the path blank (covers `/`, `/account`, `/admin`). Policy: **Allow**, Include = *Login Methods → Google* (open signup — any Google account). Grab the **Application Audience (AUD) tag** from the app overview → that's `ACCESS_AUD`.
-   - **Bypass the machine paths:** add two more self-hosted apps on the same hostname with paths `/mcp` and `/api`, each with a **Bypass → Everyone** policy. (More specific paths win, so tokens reach the Worker unchallenged.)
-4. `ACCESS_TEAM_DOMAIN` is your team domain (`<team>.cloudflareaccess.com`), from Zero Trust → Settings.
-5. Set the four secrets above and `pnpm deploy`.
+1. **Reuse the blog's Google OAuth client** (or create one in Google Cloud Console → *Credentials → OAuth client ID → Web application*). Add these **Authorized redirect URIs**:
+   - `https://bragtracker.akhileshthykkat.in/auth/callback`
+   - `http://localhost:8787/auth/callback` (local dev)
+2. Copy the **Client ID** + **Client Secret** → set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. (The same Google client serves both apps; they only differ by redirect URI.)
+3. Set `JWT_SECRET` (any long random string), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_TOKEN`.
+4. `pnpm db:migrate:remote` then `pnpm deploy`. Visit `/` → Google login → dashboard.
+
+Open signup: any verified Google account gets its own tenant. The admin blocks/deletes from `/admin`.
 
 ## Admin
 

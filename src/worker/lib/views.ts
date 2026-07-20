@@ -128,7 +128,7 @@ function nav(ctx: Ctx, active: "home" | "account" | "admin"): string {
       <a href="/" class="${on("home")}">achievements</a>
       <a href="/account" class="${on("account")}">account</a>
       ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
-      <a href="/cdn-cgi/access/logout">sign out</a>
+      <a href="/auth/logout">sign out</a>
     </nav>
   </div></div>`;
 }
@@ -303,18 +303,7 @@ export function blockedPage(email: string): string {
     `<div class="panel" style="text-align:center">
       <h1>Access removed</h1>
       <div class="note">The account for <b>${esc(email)}</b> has been blocked by the admin.</div>
-      <a class="btn" href="/cdn-cgi/access/logout" style="display:inline-block;margin-top:12px">sign out</a>
-    </div>`,
-  );
-}
-
-// No valid Cloudflare Access identity — Access likely isn't configured for this path yet.
-export function accessNotConfiguredPage(): string {
-  return page(
-    "brag-tracker",
-    `<div class="panel" style="text-align:center">
-      <h1>Sign in required</h1>
-      <div class="note">This dashboard is protected by Cloudflare Access. If you reached this page, Access isn't configured for this route yet.</div>
+      <a class="btn" href="/auth/logout" style="display:inline-block;margin-top:12px">sign out</a>
     </div>`,
   );
 }

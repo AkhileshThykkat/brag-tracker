@@ -1,6 +1,8 @@
 import type { AchievementInput, Env } from "./types";
-import { html, json, text } from "./lib/http";
+import { html, json, redirect, text } from "./lib/http";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
+import { handleGoogleCallback, startGoogleLogin } from "./lib/oauth";
+import { clearSessionCookie } from "./lib/session";
 import { createUser, deleteUser, listUsers, rotateApiToken, setBlocked } from "./lib/users";
 import { handleMcp } from "./lib/mcp";
 import {
@@ -12,14 +14,7 @@ import {
   validateInput,
 } from "./lib/achievements";
 import { exportAs } from "./lib/exporters";
-import {
-  accessNotConfiguredPage,
-  accountPage,
-  adminPage,
-  blockedPage,
-  dashboardPage,
-  forbiddenPage,
-} from "./lib/views";
+import { accountPage, adminPage, blockedPage, dashboardPage, forbiddenPage } from "./lib/views";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -27,12 +22,17 @@ export default {
     const { pathname } = url;
 
     try {
-      // --- Dashboard (Google via Cloudflare Access) ---
-      // CF Access authenticates at the edge and injects a signed JWT; identify()
-      // verifies it in-Worker and maps the email to a tenant.
+      // --- Google OAuth (in-worker) ---
+      if (pathname === "/auth/google") return startGoogleLogin(env);
+      if (pathname === "/auth/callback") return handleGoogleCallback(req, env);
+      if (pathname === "/auth/logout") {
+        return redirect("/", { "set-cookie": clearSessionCookie(env.SITE_URL.startsWith("https://")) });
+      }
+
+      // --- Dashboard (Google session) ---
       if (pathname === "/") {
         const id = await identify(req, env);
-        if (!id) return html(accessNotConfiguredPage(), 401);
+        if (!id) return redirect("/auth/google");
         if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403);
         const items = await listAchievements(env, id.userId);
         return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }));
@@ -41,7 +41,7 @@ export default {
       // --- Account: your email + self-service API token rotation ---
       if (pathname === "/account" || pathname === "/account/rotate-token") {
         const id = await identify(req, env);
-        if (!id) return html(accessNotConfiguredPage(), 401);
+        if (!id) return redirect("/auth/google");
         if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403);
         const ctx = { email: id.email, isAdmin: id.isAdmin };
         if (pathname === "/account") return html(accountPage(ctx));
@@ -54,11 +54,10 @@ export default {
       // --- Admin console (HTML) ---
       if (pathname === "/admin" || pathname === "/admin/") {
         const id = await identify(req, env);
-        if (!(await isAdmin(req, env))) {
-          return id ? html(forbiddenPage(), 403) : html(accessNotConfiguredPage(), 401);
-        }
+        if (!id) return redirect("/auth/google");
+        if (!(await isAdmin(req, env))) return html(forbiddenPage(), 403);
         const users = await listUsers(env);
-        return html(adminPage(users, { email: id?.email ?? null, isAdmin: true }));
+        return html(adminPage(users, { email: id.email, isAdmin: true }));
       }
 
       // --- Admin: manage users/keys (JSON API) ---

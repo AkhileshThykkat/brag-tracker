@@ -1,5 +1,5 @@
 import type { Env } from "../types";
-import { accessEmail } from "./access";
+import { getSession } from "./session";
 import { ensureUser, isUserBlocked, userIdForToken } from "./users";
 
 // Two front doors:
@@ -31,10 +31,10 @@ function bearer(req: Request): string {
   return (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
 }
 
-// Local-dev only stand-in identity. Deliberately ignored the moment real Access is
-// configured (ACCESS_TEAM_DOMAIN set), so a stray DEV_EMAIL secret can't grant prod access.
+// Local-dev only stand-in identity. Deliberately ignored the moment real Google OAuth is
+// configured (GOOGLE_CLIENT_ID set), so a stray DEV_EMAIL secret can't grant prod access.
 function devEmail(env: Env): string | null {
-  if (env.ACCESS_TEAM_DOMAIN || !env.DEV_EMAIL) return null;
+  if (env.GOOGLE_CLIENT_ID || !env.DEV_EMAIL) return null;
   return env.DEV_EMAIL.trim().toLowerCase();
 }
 
@@ -53,10 +53,11 @@ export async function identify(req: Request, env: Env): Promise<Identity | null>
     if (id) return { userId: id, email: null, isAdmin: false, blocked: await isUserBlocked(env, id) };
   }
 
-  // 2. Cloudflare Access (Google) — verified email -> tenant.
+  // 2. Dashboard session (Google OAuth) — verified email -> tenant.
   // Open signup: anyone who passes Google login gets a tenant auto-created on first
   // visit. Admin (ADMIN_EMAIL) is the only privileged identity and can delete users.
-  const email = (await accessEmail(req, env)) ?? devEmail(env);
+  const session = await getSession(req, env.JWT_SECRET);
+  const email = (session?.email?.toLowerCase() ?? null) ?? devEmail(env);
   if (email) {
     const isAdmin = email === env.ADMIN_EMAIL.trim().toLowerCase();
     const name = isAdmin ? "Admin" : email.split("@")[0];

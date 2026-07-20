@@ -1,12 +1,14 @@
 export interface Env {
   DB: D1Database;
   ADMIN_TOKEN: string; // bearer token guarding /admin (scripted provisioning path)
-  // Cloudflare Access (Zero Trust) — dashboard identity via Google, verified in-Worker.
-  ACCESS_TEAM_DOMAIN: string; // e.g. "yourteam.cloudflareaccess.com" — used for JWKS + iss
-  ACCESS_AUD: string; // Access application AUD tag (from the Zero Trust dashboard)
   ADMIN_EMAIL: string; // the one Google email granted admin
-  // LOCAL DEV ONLY: stand-in identity when Access isn't configured, so the dashboard is
-  // reachable under `wrangler dev`. Ignored entirely once ACCESS_TEAM_DOMAIN is set.
+  // In-worker Google OAuth (shared client with PersonalBlog-CMS).
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET: string;
+  JWT_SECRET: string; // HS256 key for signing the dashboard session cookie
+  SITE_URL: string; // e.g. "https://bragtracker.akhileshthykkat.in" — OAuth redirect base
+  // LOCAL DEV ONLY: stand-in identity so the dashboard is reachable under `wrangler dev`
+  // without a real Google round-trip. Ignored once GOOGLE_CLIENT_ID is set.
   DEV_EMAIL?: string;
 }
 

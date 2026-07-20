@@ -8,8 +8,10 @@ database_name = "brag_tracker"
 database_id = "8def16fa-6db1-4615-8001-94c34e2353d7"
 
 # Secrets (NOT set here — set via `wrangler secret put`):
-#   ADMIN_TOKEN         -> bearer token for scripted /admin provisioning
-#   ADMIN_EMAIL         -> the single Google email granted admin
-#   ACCESS_TEAM_DOMAIN  -> "<team>.cloudflareaccess.com" (Cloudflare Access / Zero Trust)
-#   ACCESS_AUD          -> the Access application's Audience (AUD) tag
-# Never set DEV_EMAIL in production — it is a local-dev-only Access stand-in.
+#   ADMIN_TOKEN           -> bearer token for scripted /admin provisioning
+#   ADMIN_EMAIL           -> the single Google email granted admin
+#   GOOGLE_CLIENT_ID      -> Google OAuth client id (shared with the blog)
+#   GOOGLE_CLIENT_SECRET  -> Google OAuth client secret
+#   JWT_SECRET            -> HS256 key for the dashboard session cookie
+#   SITE_URL              -> "https://bragtracker.akhileshthykkat.in" (OAuth redirect base)
+# Never set DEV_EMAIL in production — it is a local-dev-only login stand-in.
