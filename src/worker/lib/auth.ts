@@ -1,6 +1,6 @@
 import type { Env } from "../types";
 import { accessEmail } from "./access";
-import { ensureUser, userIdForToken } from "./users";
+import { ensureUser, isUserBlocked, userIdForToken } from "./users";
 
 // Two front doors:
 //   - MCP / API clients authenticate with a personal bearer token (per-user).
@@ -10,9 +10,10 @@ import { ensureUser, userIdForToken } from "./users";
 // for scripted provisioning).
 
 export interface Identity {
-  userId: number; // 0 = authenticated via Google but NOT provisioned yet
+  userId: number;
   email: string | null; // present for Access (Google) callers, null for bearer callers
   isAdmin: boolean;
+  blocked: boolean; // admin removed/banned this user; deny everything but a notice
 }
 
 // Timing-safe string compare. Avoids leaking secret length/prefix via early-exit.
@@ -30,6 +31,13 @@ function bearer(req: Request): string {
   return (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
 }
 
+// Local-dev only stand-in identity. Deliberately ignored the moment real Access is
+// configured (ACCESS_TEAM_DOMAIN set), so a stray DEV_EMAIL secret can't grant prod access.
+function devEmail(env: Env): string | null {
+  if (env.ACCESS_TEAM_DOMAIN || !env.DEV_EMAIL) return null;
+  return env.DEV_EMAIL.trim().toLowerCase();
+}
+
 // --- Admin token (scripted provisioning path) ---
 export function hasValidAdminToken(req: Request, env: Env): boolean {
   const token = bearer(req);
@@ -42,25 +50,26 @@ export async function identify(req: Request, env: Env): Promise<Identity | null>
   const token = bearer(req);
   if (token && !safeEqual(token, env.ADMIN_TOKEN)) {
     const id = await userIdForToken(env, token);
-    if (id) return { userId: id, email: null, isAdmin: false };
+    if (id) return { userId: id, email: null, isAdmin: false, blocked: await isUserBlocked(env, id) };
   }
 
   // 2. Cloudflare Access (Google) — verified email -> tenant.
   // Open signup: anyone who passes Google login gets a tenant auto-created on first
   // visit. Admin (ADMIN_EMAIL) is the only privileged identity and can delete users.
-  const email = await accessEmail(req, env);
+  const email = (await accessEmail(req, env)) ?? devEmail(env);
   if (email) {
     const isAdmin = email === env.ADMIN_EMAIL.trim().toLowerCase();
     const name = isAdmin ? "Admin" : email.split("@")[0];
-    const userId = await ensureUser(env, email, name);
-    return { userId, email, isAdmin };
+    const { id, blocked } = await ensureUser(env, email, name);
+    // The admin can never be blocked out of their own app.
+    return { userId: id, email, isAdmin, blocked: isAdmin ? false : blocked };
   }
 
   return null;
 }
 
-// For /mcp and /api: resolve to a provisioned user id, or null.
+// For /mcp and /api: resolve to an active user id, or null (unauthenticated or blocked).
 export async function resolveUserId(req: Request, env: Env): Promise<number | null> {
   const id = await identify(req, env);
-  return id && id.userId > 0 ? id.userId : null;
+  return id && id.userId > 0 && !id.blocked ? id.userId : null;
 }

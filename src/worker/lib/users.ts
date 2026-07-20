@@ -45,11 +45,18 @@ interface UserRow {
   email: string;
   password_hash: string;
   password_salt: string;
+  blocked: number;
   created_at: string;
 }
 
 function toUser(row: UserRow): User {
-  return { id: row.id, name: row.name, email: row.email, created_at: row.created_at };
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    blocked: Boolean(row.blocked),
+    created_at: row.created_at,
+  };
 }
 
 // Provision a user (invite-only). Returns the plaintext token + temp password ONCE.
@@ -66,7 +73,7 @@ export async function createUser(
   const row = await env.DB.prepare(
     `INSERT INTO users (name, email, api_token_hash, password_hash, password_salt)
      VALUES (?, ?, ?, ?, ?)
-     RETURNING id, name, email, password_hash, password_salt, created_at`,
+     RETURNING id, name, email, password_hash, password_salt, blocked, created_at`,
   )
     .bind(input.name.trim(), input.email.trim().toLowerCase(), tokenHash, passwordHash, salt)
     .first<UserRow>();
@@ -77,9 +84,25 @@ export async function createUser(
 // List all users (no secrets). Admin only.
 export async function listUsers(env: Env): Promise<User[]> {
   const { results } = await env.DB.prepare(
-    "SELECT id, name, email, created_at FROM users ORDER BY id",
+    "SELECT id, name, email, blocked, created_at FROM users ORDER BY id",
   ).all<UserRow>();
   return (results ?? []).map(toUser);
+}
+
+// Admin: block or unblock a user. Returns true if the row existed.
+export async function setBlocked(env: Env, userId: number, blocked: boolean): Promise<boolean> {
+  const res = await env.DB.prepare("UPDATE users SET blocked = ? WHERE id = ?")
+    .bind(blocked ? 1 : 0, userId)
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+// Is this user id currently blocked? Missing user counts as blocked (no tenant).
+export async function isUserBlocked(env: Env, userId: number): Promise<boolean> {
+  const row = await env.DB.prepare("SELECT blocked FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ blocked: number }>();
+  return row ? Boolean(row.blocked) : true;
 }
 
 // Admin: remove a user and all their achievements. Returns true if a row was deleted.
@@ -114,26 +137,26 @@ export async function userIdForToken(env: Env, token: string): Promise<number | 
   return row?.id ?? null;
 }
 
-// Resolve a verified email -> user id (or null). Used by the Cloudflare Access path.
-export async function userIdForEmail(env: Env, email: string): Promise<number | null> {
-  const row = await env.DB.prepare("SELECT id FROM users WHERE email = ?")
-    .bind(email.trim().toLowerCase())
-    .first<{ id: number }>();
-  return row?.id ?? null;
-}
+// Get the tenant for a verified email, creating one on first sight (open signup).
+// Returns the id and current blocked status. password_* keep their '' defaults; login
+// is Google-only now.
+export async function ensureUser(
+  env: Env,
+  email: string,
+  name: string,
+): Promise<{ id: number; blocked: boolean }> {
+  const norm = email.trim().toLowerCase();
+  const existing = await env.DB.prepare("SELECT id, blocked FROM users WHERE email = ?")
+    .bind(norm)
+    .first<{ id: number; blocked: number }>();
+  if (existing) return { id: existing.id, blocked: Boolean(existing.blocked) };
 
-// Get the user id for an email, creating a minimal account if absent. Used ONLY for the
-// admin's own first Google login — everyone else is provisioned explicitly via /admin.
-// password_hash/password_salt keep their '' defaults; login is Google-only now.
-export async function ensureUser(env: Env, email: string, name: string): Promise<number> {
-  const existing = await userIdForEmail(env, email);
-  if (existing) return existing;
   const apiToken = generateApiToken();
   const tokenHash = await hashApiToken(apiToken);
   const row = await env.DB.prepare(
     "INSERT INTO users (name, email, api_token_hash) VALUES (?, ?, ?) RETURNING id",
   )
-    .bind(name.trim(), email.trim().toLowerCase(), tokenHash)
+    .bind(name.trim(), norm, tokenHash)
     .first<{ id: number }>();
-  return row!.id;
+  return { id: row!.id, blocked: false };
 }

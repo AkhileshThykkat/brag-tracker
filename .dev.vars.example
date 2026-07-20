@@ -1,4 +1,15 @@
 # Copy to .dev.vars for local `wrangler dev`. .dev.vars is gitignored.
-# In production these are set with `wrangler secret put <NAME>`.
-SESSION_SECRET="dev-session-secret-change-me"  # HMAC key for dashboard cookies
-ADMIN_TOKEN="dev-admin-token-change-me"         # bearer token to provision users via POST /admin/users
+# In production these are set with `wrangler secret put <NAME>` (NOT here).
+
+ADMIN_TOKEN="dev-admin-token-change-me"          # bearer for scripted POST /admin/users
+ADMIN_EMAIL="you@example.com"                     # the Google email granted admin
+
+# --- Cloudflare Access (production) ---
+# Leave BOTH unset locally so the DEV_EMAIL fallback below works. Set them in prod.
+# ACCESS_TEAM_DOMAIN="yourteam.cloudflareaccess.com"
+# ACCESS_AUD="<application-audience-tag>"
+
+# --- LOCAL DEV ONLY ---
+# Stand-in identity while Access is unset, so the dashboard is reachable under
+# `wrangler dev`. Ignored the moment ACCESS_TEAM_DOMAIN is set. NEVER put this in prod.
+DEV_EMAIL="you@example.com"

@@ -1,7 +1,7 @@
 import type { AchievementInput, Env } from "./types";
 import { html, json, text } from "./lib/http";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
-import { createUser, deleteUser, listUsers, rotateApiToken } from "./lib/users";
+import { createUser, deleteUser, listUsers, rotateApiToken, setBlocked } from "./lib/users";
 import { handleMcp } from "./lib/mcp";
 import {
   createAchievement,
@@ -12,7 +12,14 @@ import {
   validateInput,
 } from "./lib/achievements";
 import { exportAs } from "./lib/exporters";
-import { accessNotConfiguredPage, dashboardPage } from "./lib/views";
+import {
+  accessNotConfiguredPage,
+  accountPage,
+  adminPage,
+  blockedPage,
+  dashboardPage,
+  forbiddenPage,
+} from "./lib/views";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -26,11 +33,35 @@ export default {
       if (pathname === "/") {
         const id = await identify(req, env);
         if (!id) return html(accessNotConfiguredPage(), 401);
+        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403);
         const items = await listAchievements(env, id.userId);
-        return html(dashboardPage(items));
+        return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }));
       }
 
-      // --- Admin: provision + manage users/keys ---
+      // --- Account: your email + self-service API token rotation ---
+      if (pathname === "/account" || pathname === "/account/rotate-token") {
+        const id = await identify(req, env);
+        if (!id) return html(accessNotConfiguredPage(), 401);
+        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403);
+        const ctx = { email: id.email, isAdmin: id.isAdmin };
+        if (pathname === "/account") return html(accountPage(ctx));
+        // POST /account/rotate-token
+        if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+        const rotated = await rotateApiToken(env, id.userId);
+        return html(accountPage(ctx, { newToken: rotated?.apiToken }));
+      }
+
+      // --- Admin console (HTML) ---
+      if (pathname === "/admin" || pathname === "/admin/") {
+        const id = await identify(req, env);
+        if (!(await isAdmin(req, env))) {
+          return id ? html(forbiddenPage(), 403) : html(accessNotConfiguredPage(), 401);
+        }
+        const users = await listUsers(env);
+        return html(adminPage(users, { email: id?.email ?? null, isAdmin: true }));
+      }
+
+      // --- Admin: manage users/keys (JSON API) ---
       // Admin = the ADMIN_EMAIL Google identity (via Access) OR the ADMIN_TOKEN bearer.
       if (pathname.startsWith("/admin/")) {
         if (!(await isAdmin(req, env))) return json({ error: "unauthorized" }, 401);
@@ -53,6 +84,13 @@ export default {
         if (rotateMatch && req.method === "POST") {
           const rotated = await rotateApiToken(env, Number(rotateMatch[1]));
           return rotated ? json(rotated) : json({ error: "user not found" }, 404);
+        }
+        // POST /admin/users/:id/block | /unblock -> ban keeps them out under open signup
+        const blockMatch = pathname.match(/^\/admin\/users\/(\d+)\/(block|unblock)$/);
+        if (blockMatch && req.method === "POST") {
+          const block = blockMatch[2] === "block";
+          const ok = await setBlocked(env, Number(blockMatch[1]), block);
+          return ok ? json({ blocked: block }) : json({ error: "user not found" }, 404);
         }
         // DELETE /admin/users/:id -> remove a user and all their achievements
         const delMatch = pathname.match(/^\/admin\/users\/(\d+)$/);

@@ -5,12 +5,16 @@ export interface Env {
   ACCESS_TEAM_DOMAIN: string; // e.g. "yourteam.cloudflareaccess.com" — used for JWKS + iss
   ACCESS_AUD: string; // Access application AUD tag (from the Zero Trust dashboard)
   ADMIN_EMAIL: string; // the one Google email granted admin
+  // LOCAL DEV ONLY: stand-in identity when Access isn't configured, so the dashboard is
+  // reachable under `wrangler dev`. Ignored entirely once ACCESS_TEAM_DOMAIN is set.
+  DEV_EMAIL?: string;
 }
 
 export interface User {
   id: number;
   name: string;
   email: string;
+  blocked: boolean;
   created_at: string;
 }
 
