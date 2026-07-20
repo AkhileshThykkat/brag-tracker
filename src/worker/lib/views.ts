@@ -114,27 +114,41 @@ tr.blocked td{opacity:.55}
 .top .links{display:flex;gap:16px;align-items:center;font-family:'IBM Plex Mono',monospace;font-size:13px}
 .top .links a{color:var(--dim)}
 .top .links a:hover{color:var(--amber);text-decoration:none}
-.hero{padding:72px 0 40px}
-.hero h1{font-size:clamp(30px,6vw,48px);margin-bottom:16px}
-.hero .tagline{font-size:17px;color:var(--dim);max-width:56ch;line-height:1.6}
 .cta-row{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
 .btn-lg{padding:12px 20px;font-size:14px}
-.term{margin-top:44px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 24px 60px -30px var(--shadow);max-width:640px}
-.term-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:var(--panel-2);border-bottom:1px solid var(--line)}
-.term-bar i{width:10px;height:10px;border-radius:50%;background:var(--line);display:block}
-.term-bar em{margin-left:8px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);font-style:normal}
-.term-body{padding:20px;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.7}
-.term-body .c-comment{color:var(--dim)}
-.term-body .c-cmd{color:var(--amber);font-weight:600}
-.term-body .c-ok{color:var(--green)}
-.lsec{padding:46px 0;border-top:1px dashed var(--line)}
-.lsec h2{font-size:22px}
-.lsec p{max-width:64ch}
-.steps{display:grid;gap:16px;margin-top:22px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
-.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
-.step .n{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--amber-2)}
-.step h3{font-family:'IBM Plex Mono',monospace;font-size:15px;margin:6px 0}
-.step p{font-size:13.5px;color:var(--dim);max-width:none}
+.section-tag{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--amber-2);margin-bottom:8px}
+.band{padding:52px 0;border-top:1px dashed var(--line)}
+.band h2{font-size:23px;margin-bottom:6px}
+.band p{color:var(--dim);max-width:64ch}
+/* landing */
+.lx-hero{padding:58px 0 46px}
+.lx-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
+.lx-h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin-bottom:16px}
+.lx-hero .tagline{font-size:16.5px;color:var(--dim);max-width:52ch;line-height:1.6}
+.lx-trust{margin-top:20px;font-size:12px;color:var(--dim)}
+.lx-card{margin:0;transform:rotate(-.7deg)}
+.lx-caption{margin-top:12px;font-size:11px;color:var(--dim);text-align:center}
+.lx-loop{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin-top:24px}
+.lx-step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.lx-step .ln{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--amber-2)}
+.lx-step h3{font-family:'IBM Plex Mono',monospace;font-size:15px;margin:6px 0}
+.lx-step p{font-size:13.5px;color:var(--dim);max-width:none}
+.lx-arrow{color:var(--amber);font-size:20px;display:flex;align-items:center;justify-content:center}
+.lx-ba{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;margin-top:22px}
+.lx-bacol{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.lx-bah{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin-bottom:9px}
+.lx-raw{font-size:12.5px;line-height:1.5;color:var(--rust);word-break:break-word}
+.lx-baarrow{color:var(--amber);font-size:20px;display:flex;align-items:center;justify-content:center}
+.lx-cta{padding:62px 0;border-top:1px solid var(--line);background:var(--panel)}
+.lx-cta h2{font-size:26px}
+.lx-cta p{color:var(--dim);max-width:46ch}
+@media(max-width:820px){
+  .lx-grid{grid-template-columns:1fr;gap:28px}
+  .lx-card{transform:none}
+  .lx-loop{grid-template-columns:1fr}
+  .lx-ba{grid-template-columns:1fr}
+  .lx-arrow,.lx-baarrow{transform:rotate(90deg)}
+}
 .feat{list-style:none;margin-top:22px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .feat li{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--text);padding-left:20px;position:relative}
 .feat li::before{content:"$";position:absolute;left:0;color:var(--green)}
@@ -359,58 +373,72 @@ export function landingPage(signedIn = false): string {
     ? `<a class="btn primary btn-lg" href="/dashboard">open dashboard</a>`
     : `<a class="btn primary btn-lg" href="/auth/google">sign in with Google</a>`;
   return page(
-    "brag-tracker · never forget what you built",
+    "brag-tracker · proof of work, on autopilot",
     `<header class="top"><div class="in">
       <span class="brand mono">brag<span class="tick">·</span>tracker</span>
       <span class="sp"></span>
       <nav class="links">${navRight}</nav>
     </div></header>
 
-    <section class="hero"><div class="wrap">
-      <div class="ey">// claude code + mcp</div>
-      <h1>Never forget what you built.</h1>
-      <p class="tagline">brag-tracker records your work automatically as Claude Code ships it, through a remote MCP server. Then it hands the record back, résumé-ready, from a private dashboard. No manual logging, no lost quarters.</p>
-      <div class="cta-row">
-        ${primaryCta}
-        <a class="btn btn-lg" href="#how">how it works</a>
+    <section class="lx-hero"><div class="wrap lx-grid">
+      <div>
+        <div class="ey">// proof of work, on autopilot</div>
+        <h1 class="lx-h1">Your wins, written<br>down as they happen.</h1>
+        <p class="tagline">You ship all year and forget most of it by review season. brag-tracker lets Claude Code record each win the moment it lands, then hands it back as résumé-ready lines. You never write a status update again.</p>
+        <div class="cta-row">${primaryCta}<a class="btn btn-lg" href="#loop">see the loop</a></div>
+        <div class="lx-trust mono">google sign-in · private per user · export anytime</div>
       </div>
-      <div class="term">
-        <div class="term-bar"><i></i><i></i><i></i><em>claude code</em></div>
-        <div class="term-body">
-          <div class="c-comment"># the moment you finish something</div>
-          <div class="c-cmd">→ log_achievement "Shipped multi-tenant auth on Cloudflare Workers + D1"</div>
-          <div class="c-ok">✓ logged achievement #7</div>
+      <div>
+        <div class="card lx-card">
+          <h2>Tiered AI message-routing engine <span class="pill in-progress">in-progress</span></h2>
+          <div class="meta">2026-07-16 · AI Bot</div>
+          <div class="field">A layered, cost-aware AI ingestion engine that routes inbound messages through progressively pricier classification tiers.</div>
+          <div class="field"><b>impact</b> Adds semantic matching while keeping cheap-path cost near zero.</div>
+          <div class="field"><span class="tag">Python</span><span class="tag">pgvector</span><span class="tag">HNSW</span><span class="tag">LLM</span></div>
         </div>
+        <div class="lx-caption mono">// an entry Claude logged, straight from your dashboard</div>
       </div>
     </div></section>
 
-    <section class="lsec" id="why"><div class="wrap">
-      <div class="section-tag">// why</div>
-      <h2>The work happens. The record doesn't.</h2>
-      <p>You ship all year, then at review time you cannot reconstruct half of it. Manual logging never survives a busy week, so the record just never gets written. brag-tracker removes the manual step: Claude Code already knows what it did, so it writes the entry for you.</p>
-    </div></section>
-
-    <section class="lsec" id="how"><div class="wrap">
-      <div class="section-tag">// how it works</div>
-      <h2>Three moving parts</h2>
-      <div class="steps">
-        <div class="step"><div class="n">01</div><h3>Connect</h3><p>Point your Claude Code MCP client at the Worker with your personal API token. One command.</p></div>
-        <div class="step"><div class="n">02</div><h3>Ship</h3><p>As work gets done, Claude Code calls log_achievement. Title, what you did, impact, skills. Nothing typed by hand.</p></div>
-        <div class="step"><div class="n">03</div><h3>Export</h3><p>Read your history on a private dashboard and copy it out as résumé bullets or a LinkedIn post.</p></div>
+    <section class="band" id="loop"><div class="wrap">
+      <div class="section-tag">// the loop</div>
+      <h2>Set it up once. Then it runs itself.</h2>
+      <div class="lx-loop">
+        <div class="lx-step"><span class="ln">01</span><h3>Connect</h3><p>Add the MCP server to Claude Code with your token. One command.</p></div>
+        <div class="lx-arrow mono">→</div>
+        <div class="lx-step"><span class="ln">02</span><h3>Just work</h3><p>Claude logs each achievement as you ship it. Nothing typed by hand.</p></div>
+        <div class="lx-arrow mono">→</div>
+        <div class="lx-step"><span class="ln">03</span><h3>Export</h3><p>Pull résumé bullets or a LinkedIn post whenever you need them.</p></div>
       </div>
     </div></section>
 
-    <section class="lsec" id="features"><div class="wrap">
-      <div class="section-tag">// features</div>
-      <h2>What it does</h2>
+    <section class="band"><div class="wrap">
+      <div class="section-tag">// raw work to résumé</div>
+      <h2>It writes the polished version for you.</h2>
+      <div class="lx-ba">
+        <div class="lx-bacol"><div class="lx-bah mono">what you actually did</div><div class="lx-raw mono">git commit -m "add hnsw vector search + llm tie-breaker to router"</div></div>
+        <div class="lx-baarrow mono">→</div>
+        <div class="lx-bacol"><div class="lx-bah mono">what lands on your résumé</div><div class="field" style="margin:0">Built a tiered AI message-routing engine with pgvector HNSW search and an LLM tie-breaker, adding semantic matching while cutting classification cost.</div></div>
+      </div>
+    </div></section>
+
+    <section class="band"><div class="wrap">
+      <div class="section-tag">// why it sticks</div>
+      <h2>Built to actually get used.</h2>
       <ul class="feat">
-        <li>Auto-logged by Claude Code<span>Entries are written by the model as work completes, not by hand.</span></li>
-        <li>Private and multi-tenant<span>Every achievement is scoped to your account. Nobody sees anyone else's.</span></li>
-        <li>Sign in with Google<span>Session identity is a signed cookie, so it cannot be forged.</span></li>
+        <li>Zero manual logging<span>The model writes each entry as work completes. The step that always got skipped is gone.</span></li>
+        <li>Private per user<span>Every achievement is scoped to your account. Nobody sees anyone else's.</span></li>
         <li>Résumé and LinkedIn export<span>Copy ready-to-paste bullets or a narrative post in one click.</span></li>
-        <li>Sanitized by design<span>The tool prompts record work in generalized terms, never proprietary internals.</span></li>
-        <li>Your API token, self-service<span>Rotate your MCP token any time from the account page.</span></li>
+        <li>Sanitized by design<span>Entries stay generalized, showing skill without leaking proprietary internals.</span></li>
+        <li>Google sign-in<span>Session identity is a signed cookie, so it cannot be forged.</span></li>
+        <li>Your token, your control<span>Rotate your MCP token any time from the account page.</span></li>
       </ul>
+    </div></section>
+
+    <section class="lx-cta"><div class="wrap" style="text-align:center">
+      <h2>Stop losing your own work.</h2>
+      <p style="margin:6px auto 0">Sign in and let Claude Code keep the record for you.</p>
+      <div style="margin-top:22px">${primaryCta}</div>
     </div></section>
 
     <footer class="foot"><div class="in">
