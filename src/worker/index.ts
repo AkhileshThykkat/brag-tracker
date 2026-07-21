@@ -23,6 +23,7 @@ import {
   accountPage,
   adminPage,
   blockedPage,
+  connectPage,
   dashboardPage,
   forbiddenPage,
   landingPage,
@@ -86,6 +87,15 @@ export default {
         if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
         const items = await listAchievements(env, id.userId);
         return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
+      }
+
+      // --- Connect guide: how to point an MCP agent at this server ---
+      if (pathname === "/connect") {
+        const id = await identify(req, env);
+        if (!id) return html(loginPage(), 200, NO_STORE);
+        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
+        const mcpUrl = `${new URL(env.SITE_URL).origin}/mcp`;
+        return html(connectPage(mcpUrl, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
       }
 
       // --- "Not work" page: classifier-quarantined personal/diary entries ---

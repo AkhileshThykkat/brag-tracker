@@ -179,7 +179,7 @@ interface Ctx {
   isAdmin: boolean;
 }
 
-function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork"): string {
+function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "connect"): string {
   const on = (k: string) => (active === k ? " on" : "");
   return `<div class="nav"><div class="in">
     <span class="brand mono">brag<span class="tick">·</span>tracker<span class="caret"></span></span>
@@ -187,6 +187,7 @@ function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork"): string
     <nav class="links">
       <a href="/dashboard" class="${on("home")}">achievements</a>
       <a href="/personal" class="${on("notwork")}">not work</a>
+      <a href="/connect" class="${on("connect")}">connect</a>
       <a href="/account" class="${on("account")}">account</a>
       ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
       <a href="/auth/logout">sign out</a>
@@ -303,6 +304,54 @@ export function personalPage(items: Achievement[], ctx: Ctx): string {
   <div class="sub">brag-tracker is for work achievements. These were flagged as personal or diary entries, so they stay off your résumé and LinkedIn exports.</div>
   <div id="list" style="margin-top:16px">${body}</div>
 </div>`,
+  );
+}
+
+// In-app connect guide: how to point any MCP agent at this server. mcpUrl is the live
+// endpoint (from SITE_URL). Two paths — OAuth for GUI clients, static token for CLI/curl.
+export function connectPage(mcpUrl: string, ctx: Ctx): string {
+  const agents: [string, string][] = [
+    ["Claude.ai (web/desktop)", "Settings → Connectors → Add custom connector → paste the URL above"],
+    ["Claude Code (CLI)", `claude mcp add --transport http brag-tracker ${mcpUrl} --scope user`],
+    ["ChatGPT", "Settings → Connectors (developer mode) → Add → paste the URL above"],
+    ["Cursor", `~/.cursor/mcp.json → { "mcpServers": { "brag-tracker": { "url": "${mcpUrl}" } } }`],
+    ["VS Code / Windsurf", "Add an MCP server of type HTTP with the URL above"],
+  ];
+  const rows = agents
+    .map(([name, how]) => `<tr><td>${esc(name)}</td><td class="mono">${esc(how)}</td></tr>`)
+    .join("");
+  return page(
+    "brag-tracker · connect",
+    `${nav(ctx, "connect")}
+<div class="wrap">
+  <div class="ey">// connect</div>
+  <h1>Connect your AI agent</h1>
+  <div class="sub">Point any MCP-capable agent at brag-tracker. It logs your work automatically as you ship.</div>
+
+  <div class="panel" style="margin-top:20px">
+    <div class="note">MCP server URL</div>
+    <div class="tokenbox" id="mcpUrl">${esc(mcpUrl)}</div>
+    <button class="btn" onclick="copyUrl()" style="margin-top:10px">copy URL</button>
+    <span class="count" id="copied"></span>
+  </div>
+
+  <h1 style="font-size:16px;margin-top:26px">Option A — OAuth <span class="note" style="font-weight:400">(recommended, any client)</span></h1>
+  <div class="note">Paste the URL into your client's "add MCP server / connector" box. It sends you through Google sign-in and a one-tap approval, then stores the token itself. Nothing to copy.</div>
+  <table style="margin-top:14px">
+    <thead><tr><th>client</th><th>how to add</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+
+  <h1 style="font-size:16px;margin-top:26px">Option B — API token <span class="note" style="font-weight:400">(CLI / curl / scripts)</span></h1>
+  <div class="note">Grab your token from the <a href="/account">Account</a> page, then pass it as the bearer:</div>
+  <div class="tokenbox mono" style="margin-top:10px">claude mcp add --transport http brag-tracker ${esc(mcpUrl)} \\<br>&nbsp;&nbsp;--scope user --header "Authorization: Bearer &lt;your API token&gt;"</div>
+</div>
+<script>
+async function copyUrl(){
+  await navigator.clipboard.writeText(document.getElementById('mcpUrl').textContent);
+  document.getElementById('copied').textContent='copied ✓';
+}
+</script>`,
   );
 }
 
