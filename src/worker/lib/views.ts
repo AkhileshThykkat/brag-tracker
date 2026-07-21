@@ -449,7 +449,7 @@ export function blockedPage(email: string): string {
 export function landingPage(signedIn = false): string {
   const navRight = signedIn
     ? `<a href="/dashboard">dashboard</a><a href="/auth/logout">sign out</a>`
-    : `<a href="#how">how</a><a href="https://github.com/AkhileshThykkat/brag-tracker" target="_blank" rel="noopener">github</a><a href="/auth/google">sign in</a>`;
+    : `<a href="#how">how</a><a href="/auth/google">sign in</a>`;
   const primaryCta = signedIn
     ? `<a class="btn primary btn-lg" href="/dashboard">open dashboard</a>`
     : `<a class="btn primary btn-lg" href="/auth/google">sign in with Google</a>`;
@@ -551,7 +551,6 @@ export function landingPage(signedIn = false): string {
     <footer class="foot"><div class="in">
       <span>brag<span class="tick" style="color:var(--amber)">·</span>tracker</span>
       <span class="sp"></span>
-      <a href="https://github.com/AkhileshThykkat/brag-tracker" target="_blank" rel="noopener">github.com/AkhileshThykkat</a>
     </div></footer>`,
   );
 }
