@@ -1,5 +1,5 @@
 import type { AchievementInput, Env } from "./types";
-import { CORS, html, json, preflight, text } from "./lib/http";
+import { CORS, html, json, preflight, redirect, text } from "./lib/http";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
 import { handleGoogleCallback, startGoogleLogin } from "./lib/oauth";
 import { authorizationServerMetadata, protectedResourceMetadata } from "./lib/mcp_auth/metadata";
@@ -74,10 +74,11 @@ export default {
         });
       }
 
-      // --- Landing / product intro (public, root) ---
+      // --- Root: dashboard is home once signed in; hero landing only for logged-out ---
       if (pathname === "/") {
         const id = await identify(req, env);
-        return html(landingPage(Boolean(id) && !id?.blocked), 200, NO_STORE);
+        if (id && !id.blocked) return redirect("/dashboard", NO_STORE);
+        return html(landingPage(false), 200, NO_STORE);
       }
 
       // --- Dashboard (Google session) ---
@@ -89,13 +90,13 @@ export default {
         return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
       }
 
-      // --- Connect guide: how to point an MCP agent at this server ---
+      // --- Connect guide (PUBLIC): how to point an MCP agent at this server ---
+      // Readable logged-out so someone can see how to connect before signing in; the nav
+      // and token section adapt to whether there's a session.
       if (pathname === "/connect") {
         const id = await identify(req, env);
-        if (!id) return html(loginPage(), 200, NO_STORE);
-        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
         const mcpUrl = `${new URL(env.SITE_URL).origin}/mcp`;
-        return html(connectPage(mcpUrl, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
+        return html(connectPage(mcpUrl, { email: id?.email ?? null, isAdmin: id?.isAdmin ?? false }), 200, NO_STORE);
       }
 
       // --- "Not work" page: classifier-quarantined personal/diary entries ---

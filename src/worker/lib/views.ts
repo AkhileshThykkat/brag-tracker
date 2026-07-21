@@ -181,17 +181,22 @@ interface Ctx {
 
 function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "connect"): string {
   const on = (k: string) => (active === k ? " on" : "");
+  // /connect is reachable logged-out, so the nav has to work without an identity: show only
+  // the public link + a sign-in, and hide the account-scoped links until there's a session.
+  const loggedIn = Boolean(ctx.email);
+  const links = loggedIn
+    ? `<a href="/dashboard" class="${on("home")}">achievements</a>
+       <a href="/personal" class="${on("notwork")}">not work</a>
+       <a href="/connect" class="${on("connect")}">connect</a>
+       <a href="/account" class="${on("account")}">account</a>
+       ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
+       <a href="/auth/logout">sign out</a>`
+    : `<a href="/connect" class="${on("connect")}">connect</a>
+       <a href="/dashboard">sign in</a>`;
   return `<div class="nav"><div class="in">
-    <span class="brand mono">brag<span class="tick">·</span>tracker<span class="caret"></span></span>
+    <a href="/" class="brand mono" style="text-decoration:none;color:inherit">brag<span class="tick">·</span>tracker<span class="caret"></span></a>
     <span class="sp"></span>
-    <nav class="links">
-      <a href="/dashboard" class="${on("home")}">achievements</a>
-      <a href="/personal" class="${on("notwork")}">not work</a>
-      <a href="/connect" class="${on("connect")}">connect</a>
-      <a href="/account" class="${on("account")}">account</a>
-      ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
-      <a href="/auth/logout">sign out</a>
-    </nav>
+    <nav class="links">${links}</nav>
   </div></div>`;
 }
 
@@ -343,7 +348,7 @@ export function connectPage(mcpUrl: string, ctx: Ctx): string {
   </table>
 
   <h1 style="font-size:16px;margin-top:26px">Option B — API token <span class="note" style="font-weight:400">(CLI / curl / scripts)</span></h1>
-  <div class="note">Grab your token from the <a href="/account">Account</a> page, then pass it as the bearer:</div>
+  <div class="note">${ctx.email ? `Grab your token from the <a href="/account">Account</a> page` : `<a href="/dashboard">Sign in</a>, then grab your token from the Account page`}, then pass it as the bearer:</div>
   <div class="tokenbox mono" style="margin-top:10px">claude mcp add --transport http brag-tracker ${esc(mcpUrl)} \\<br>&nbsp;&nbsp;--scope user --header "Authorization: Bearer &lt;your API token&gt;"</div>
 </div>
 <script>
