@@ -42,7 +42,8 @@ else
 fi
 
 echo "[4] CORS preflight on /mcp"
-PF=$(curl -fsS -o /dev/null -w '%{http_code}' -X OPTIONS "$BASE/mcp" 2>/dev/null || echo "000")
+# No -f: we read the status code directly, so a non-2xx must not abort the capture.
+PF=$(curl -sS -o /dev/null -w '%{http_code}' -X OPTIONS "$BASE/mcp" 2>/dev/null || echo "000")
 [ "$PF" = "204" ] && ok "OPTIONS /mcp -> 204" || no "OPTIONS /mcp -> $PF (expected 204)"
 
 echo "[5] dynamic client registration (RFC 7591)"
