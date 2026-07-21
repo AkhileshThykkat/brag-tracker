@@ -90,6 +90,19 @@ input:focus,select:focus{border-color:var(--amber)}
 .pill.in-progress{background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber-2)}
 .pill.prototype{background:color-mix(in srgb,var(--purple) 22%,transparent);color:var(--purple)}
 .empty{text-align:center;color:var(--dim);padding:60px 0;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.cardactions{display:flex;gap:6px;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+
+/* edit dialog form: the global textarea{min-height:300px} is for the export box —
+   forms need short, resizable fields, so override it here. */
+.editform{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.editform label{display:flex;flex-direction:column;gap:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.editform .hint{text-transform:none;letter-spacing:0;color:var(--dim);opacity:.8}
+.editform input,.editform select,.editform textarea{font-family:'Work Sans',sans-serif;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text)}
+.editform textarea{min-height:64px;resize:vertical;font:13.5px/1.5 'Work Sans',sans-serif}
+.editrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.editactions{display:flex;gap:8px;align-items:center;margin-top:4px}
+.dlgactions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+@media(max-width:560px){.editrow{grid-template-columns:1fr}}
 
 /* centered panel (account / states) */
 .panel{max-width:460px;margin:8vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px}
@@ -204,12 +217,19 @@ function page(title: string, inner: string): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${FONTS}<style>${STYLE}</style></head><body>${inner}</body></html>`;
 }
 
-function card(a: Achievement): string {
+function card(a: Achievement, actions = false): string {
   const skills = a.skills.map((s) => `<span class="tag">${esc(s)}</span>`).join("");
   const links = a.links
     .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label || l.url)}</a>`)
     .join(" · ");
-  return `<div class="card" data-project="${esc(a.project)}">
+  // Actions render only on the dashboard (actions=true), never on the read-only "not work" page.
+  const actionRow = actions
+    ? `<div class="cardactions">
+        <button class="btn sm" onclick="openEdit(${a.id})">edit</button>
+        <button class="btn sm danger" onclick="delCard(${a.id})">delete</button>
+      </div>`
+    : "";
+  return `<div class="card" data-id="${a.id}" data-project="${esc(a.project)}">
     <h2>${esc(a.title)} <span class="pill ${esc(a.status)}">${esc(a.status)}</span></h2>
     <div class="meta">${esc(a.occurred_on)}${a.project ? " · " + esc(a.project) : ""}</div>
     <div class="field">${esc(a.summary)}</div>
@@ -218,6 +238,7 @@ function card(a: Achievement): string {
     ${a.complexity ? `<div class="field"><b>hard because</b> ${esc(a.complexity)}</div>` : ""}
     ${skills ? `<div class="field">${skills}</div>` : ""}
     ${links ? `<div class="field"><b>links</b> ${links}</div>` : ""}
+    ${actionRow}
   </div>`;
 }
 
@@ -227,7 +248,7 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
   const body =
     items.length === 0
       ? `<div class="empty">// nothing logged yet. Claude Code fills this in as you ship</div>`
-      : items.map(card).join("");
+      : items.map((a) => card(a, true)).join("");
 
   return page(
     "brag-tracker",
@@ -267,7 +288,83 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
   </div>
 </dialog>
 
+<dialog id="editDlg">
+  <h2>// edit achievement</h2>
+  <form id="editForm" class="editform" onsubmit="return saveEdit(event)">
+    <label>title<input name="title" required></label>
+    <label>summary<textarea name="summary" required></textarea></label>
+    <div class="editrow">
+      <label>status<select name="status">
+        <option value="shipped">shipped</option>
+        <option value="in-progress">in-progress</option>
+        <option value="prototype">prototype</option>
+      </select></label>
+      <label>date<input name="occurred_on" type="date"></label>
+      <label>project<input name="project"></label>
+    </div>
+    <label>what I did<textarea name="what_i_did"></textarea></label>
+    <label>impact<textarea name="impact"></textarea></label>
+    <label>hard because<textarea name="complexity"></textarea></label>
+    <label>skills <span class="hint">comma-separated</span><input name="skills"></label>
+    <label>links <span class="hint">one per line, "label | url"</span><textarea name="links"></textarea></label>
+    <div class="editactions">
+      <button class="btn primary" type="submit">save</button>
+      <button class="btn" type="button" onclick="document.getElementById('editDlg').close()">cancel</button>
+      <span class="count warn" id="editErr"></span>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirmDlg">
+  <h2 id="confirmTitle">// confirm</h2>
+  <div class="note" id="confirmMsg"></div>
+  <div class="dlgactions">
+    <button class="btn" id="confirmCancel">cancel</button>
+    <button class="btn primary" id="confirmOk">confirm</button>
+  </div>
+</dialog>
+
+<dialog id="noticeDlg">
+  <h2 id="noticeTitle">// notice</h2>
+  <div class="note" id="noticeMsg"></div>
+  <div class="dlgactions">
+    <button class="btn primary" id="noticeOk">ok</button>
+  </div>
+</dialog>
+
 <script>
+var editId=null;
+
+// Themed replacements for the browser's native confirm()/alert() so prompts match the
+// app's look. Both return a Promise; Esc (the dialog 'cancel' event) resolves like cancel.
+function uiConfirm(msg,opts){
+  opts=opts||{};
+  return new Promise(function(resolve){
+    var d=document.getElementById('confirmDlg'),ok=document.getElementById('confirmOk'),cancel=document.getElementById('confirmCancel');
+    document.getElementById('confirmTitle').textContent=opts.title||'// confirm';
+    document.getElementById('confirmMsg').textContent=msg;
+    ok.textContent=opts.okLabel||'confirm';
+    ok.className='btn '+(opts.danger?'danger':'primary');
+    function done(v){ok.onclick=null;cancel.onclick=null;d.close();resolve(v);}
+    ok.onclick=function(){done(true);};
+    cancel.onclick=function(){done(false);};
+    d.addEventListener('cancel',function(){resolve(false);},{once:true});
+    d.showModal();
+  });
+}
+function uiAlert(msg,opts){
+  opts=opts||{};
+  return new Promise(function(resolve){
+    var d=document.getElementById('noticeDlg'),ok=document.getElementById('noticeOk');
+    document.getElementById('noticeTitle').textContent=opts.title||'// notice';
+    document.getElementById('noticeMsg').textContent=msg;
+    function done(){ok.onclick=null;d.close();resolve();}
+    ok.onclick=done;
+    d.addEventListener('cancel',function(){resolve();},{once:true});
+    d.showModal();
+  });
+}
+
 function applyFilter(){
   const q=document.getElementById('q').value.toLowerCase();
   const proj=document.getElementById('proj').value;
@@ -286,6 +383,63 @@ async function doExport(fmt){
   document.getElementById('dlg').showModal();
 }
 async function copyText(){await navigator.clipboard.writeText(document.getElementById('dlgText').value);document.getElementById('copied').textContent='copied ✓';}
+
+async function openEdit(id){
+  const r=await fetch('/api/achievements/'+id);
+  if(!r.ok){await uiAlert('could not load entry: '+r.status);return;}
+  const a=await r.json();
+  editId=id;
+  const f=document.getElementById('editForm');
+  f.title.value=a.title||'';
+  f.summary.value=a.summary||'';
+  f.status.value=a.status||'shipped';
+  f.occurred_on.value=a.occurred_on||'';
+  f.project.value=a.project||'';
+  f.what_i_did.value=a.what_i_did||'';
+  f.impact.value=a.impact||'';
+  f.complexity.value=a.complexity||'';
+  f.skills.value=(a.skills||[]).join(', ');
+  f.links.value=(a.links||[]).map(function(l){return l.label+' | '+l.url;}).join('\\n');
+  document.getElementById('editErr').textContent='';
+  document.getElementById('editDlg').showModal();
+}
+async function saveEdit(ev){
+  ev.preventDefault();
+  const f=document.getElementById('editForm');
+  const patch={
+    title:f.title.value.trim(),
+    summary:f.summary.value.trim(),
+    status:f.status.value,
+    occurred_on:f.occurred_on.value,
+    project:f.project.value,
+    what_i_did:f.what_i_did.value,
+    impact:f.impact.value,
+    complexity:f.complexity.value,
+    skills:f.skills.value.split(',').map(function(s){return s.trim();}).filter(Boolean),
+    links:f.links.value.split('\\n').map(function(line){
+      const i=line.indexOf('|');
+      if(i<0){const u=line.trim();return u?{label:u,url:u}:null;}
+      return {label:line.slice(0,i).trim(),url:line.slice(i+1).trim()};
+    }).filter(function(l){return l&&l.url;}),
+  };
+  const r=await fetch('/api/achievements/'+editId,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(patch)});
+  if(!r.ok){
+    const e=await r.json().catch(function(){return {};});
+    document.getElementById('editErr').textContent='save failed: '+(e.error||r.status);
+    return false;
+  }
+  const res=await r.json().catch(function(){return {};});
+  // An edit re-runs the work/non-work classifier. If it now reads as personal/diary the
+  // entry leaves the dashboard for /personal — say so instead of it silently vanishing.
+  if(res.quarantined)await uiAlert(res.note||'This entry was moved to "Not work" and no longer shows here.',{title:'// moved to not work'});
+  location.reload();
+  return false;
+}
+async function delCard(id){
+  if(!(await uiConfirm('Delete this achievement? This cannot be undone.',{okLabel:'delete',danger:true})))return;
+  const r=await fetch('/api/achievements/'+id,{method:'DELETE'});
+  if(r.ok)location.reload();else await uiAlert('delete failed: '+r.status);
+}
 applyFilter();
 </script>`,
   );
