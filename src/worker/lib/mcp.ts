@@ -1,14 +1,13 @@
 import type { AchievementInput, Env } from "../types";
-import { json } from "./http";
+import { CORS, json } from "./http";
 import {
-  createAchievement,
   deleteAchievement,
   getManyAchievements,
   listAchievements,
   rearrangeByProject,
-  updateAchievement,
   validateInput,
 } from "./achievements";
+import { logAchievement, reviseAchievement } from "./achievements_service";
 import { exportAs } from "./exporters";
 
 // Remote MCP over Streamable HTTP, stateless. Each request is authenticated by
@@ -20,6 +19,9 @@ const SERVER_INFO = { name: "brag-tracker", version: "0.2.0" };
 
 const SANITIZE_NOTE =
   "IMPORTANT: describe the work in GENERALIZED terms that showcase skill without exposing proprietary/internal system architecture, secret module names, or confidential design.";
+
+const WORK_ONLY_NOTE =
+  "This tracker is for WORK/professional achievements ONLY. Do NOT use it as a diary, journal, or mood log, and do not record personal-life events. If the user asks to log something non-work, tell them that isn't possible here. Any non-work entry is set aside on a separate page and never appears on the résumé.";
 
 const PROJECT_NOTE =
   "ALWAYS confirm with the user which project this belongs to before calling. First call list_achievements to see existing project labels and reuse the matching one VERBATIM — do not invent a new label for work that belongs to an existing project. Only create a new project label when the user confirms it is genuinely new work.";
@@ -35,6 +37,8 @@ const TOOLS = [
     name: "log_achievement",
     description:
       "Record a work achievement for the user's resume/LinkedIn. Call whenever a meaningful piece of work is completed. " +
+      WORK_ONLY_NOTE +
+      " " +
       PROJECT_NOTE +
       " " +
       SANITIZE_NOTE,
@@ -142,8 +146,11 @@ async function callTool(env: Env, userId: number, name: string, args: any): Prom
     case "log_achievement": {
       const err = validateInput(args, true);
       if (err) return errorResult(`Invalid input: ${err}`);
-      const created = await createAchievement(env, userId, args as AchievementInput);
-      return textResult(`Logged achievement #${created.id}: ${created.title}`);
+      const res = await logAchievement(env, userId, args as AchievementInput);
+      // Non-work entries are accepted but quarantined; return the friendly note instead of
+      // the usual "logged" confirmation so the model relays that it won't hit the résumé.
+      if (res.quarantined) return textResult(res.message);
+      return textResult(`Logged achievement #${res.achievement.id}: ${res.achievement.title}`);
     }
     case "list_achievements": {
       const items = await listAchievements(env, userId, {
@@ -158,10 +165,10 @@ async function callTool(env: Env, userId: number, name: string, args: any): Prom
       const err = validateInput(args, false);
       if (err) return errorResult(`Invalid input: ${err}`);
       const { id, ...patch } = args;
-      const updated = await updateAchievement(env, userId, id, patch);
-      return updated
-        ? textResult(`Updated achievement #${updated.id}: ${updated.title}`)
-        : errorResult(`Achievement #${id} not found`);
+      const res = await reviseAchievement(env, userId, id, patch);
+      if (!res) return errorResult(`Achievement #${id} not found`);
+      if (res.quarantined) return textResult(res.message);
+      return textResult(`Updated achievement #${res.achievement.id}: ${res.achievement.title}`);
     }
     case "delete_achievement": {
       if (typeof args.id !== "number") return errorResult("id (number) is required");
@@ -222,19 +229,43 @@ async function handleRpc(env: Env, userId: number, msg: any): Promise<any | null
 }
 
 export async function handleMcp(req: Request, env: Env, userId: number): Promise<Response> {
-  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+  // This transport is request/response only (no server-initiated SSE stream), so a GET —
+  // which clients use to open an event stream — is answered with 405 + Allow rather than a
+  // confusing error. Clients that probe GET first fall back to POST cleanly.
+  if (req.method !== "POST") {
+    return json({ error: "method not allowed", detail: "POST a JSON-RPC message to /mcp" }, 405, {
+      ...CORS,
+      allow: "POST, OPTIONS",
+    });
+  }
 
-  const body = await req.json().catch(() => null);
-  if (body === null) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400);
+  // Read as text so we can tell an empty-body probe apart from malformed JSON. Some clients
+  // (and health checks) send an empty POST before the real `initialize`; answering that
+  // with a clear JSON-RPC error — not a bare 400 — is what fixes the intermittent 400 seen
+  // on first connect.
+  const raw = await req.text();
+  if (raw.trim() === "") {
+    return json(
+      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Empty request body; expected a JSON-RPC message" } },
+      400,
+      CORS,
+    );
+  }
+  let body: any;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400, CORS);
+  }
 
   // Support JSON-RPC batch (array) and single message.
   if (Array.isArray(body)) {
     const responses = (await Promise.all(body.map((m) => handleRpc(env, userId, m)))).filter((r) => r !== null);
-    if (responses.length === 0) return new Response(null, { status: 202 });
-    return json(responses);
+    if (responses.length === 0) return new Response(null, { status: 202, headers: CORS });
+    return json(responses, 200, CORS);
   }
 
   const response = await handleRpc(env, userId, body);
-  if (response === null) return new Response(null, { status: 202 });
-  return json(response);
+  if (response === null) return new Response(null, { status: 202, headers: CORS });
+  return json(response, 200, CORS);
 }

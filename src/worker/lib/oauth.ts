@@ -9,6 +9,9 @@ import { createSessionToken, readCookie, sessionCookie } from "./session";
 
 const STATE_COOKIE = "bt_oauth_state";
 const VERIFIER_COOKIE = "bt_oauth_verifier";
+// Where to land after login. Used by the MCP /oauth/authorize bridge to return to the
+// authorization request once the Google round-trip has set a session.
+const RETURN_COOKIE = "bt_oauth_return";
 
 interface GoogleIdClaims {
   sub: string;
@@ -27,8 +30,17 @@ function cookie(name: string, value: string, maxAge: number, secure: boolean): s
   return f.join("; ");
 }
 
+// Only ever return to a same-origin path we own, so `returnTo` can't become an open
+// redirect. The MCP bridge only ever passes "/oauth/authorize?...".
+function safeReturnTo(returnTo: string | undefined): string | null {
+  if (!returnTo || !returnTo.startsWith("/oauth/authorize")) return null;
+  return returnTo;
+}
+
 // Kick off login: stash state + PKCE verifier in short-lived cookies, redirect to Google.
-export function startGoogleLogin(env: Env): Response {
+// `returnTo` (optional) is where to land after login instead of the dashboard — used by
+// the MCP authorization bridge to resume /oauth/authorize.
+export function startGoogleLogin(env: Env, returnTo?: string): Response {
   const secure = env.SITE_URL.startsWith("https://");
   const state = generateState();
   const verifier = generateCodeVerifier();
@@ -40,6 +52,8 @@ export function startGoogleLogin(env: Env): Response {
   const h = new Headers({ location: url.toString() });
   h.append("Set-Cookie", cookie(STATE_COOKIE, state, 600, secure));
   h.append("Set-Cookie", cookie(VERIFIER_COOKIE, verifier, 600, secure));
+  const dest = safeReturnTo(returnTo);
+  if (dest) h.append("Set-Cookie", cookie(RETURN_COOKIE, encodeURIComponent(dest), 600, secure));
   return new Response(null, { status: 302, headers: h });
 }
 
@@ -53,10 +67,13 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
   const storedState = readCookie(req, STATE_COOKIE);
   const verifier = readCookie(req, VERIFIER_COOKIE);
 
+  const returnTo = safeReturnTo(decodeURIComponent(readCookie(req, RETURN_COOKIE) ?? ""));
+
   // Always clear the transient cookies, whatever the outcome.
   const h = new Headers();
   h.append("Set-Cookie", cookie(STATE_COOKIE, "", 0, secure));
   h.append("Set-Cookie", cookie(VERIFIER_COOKIE, "", 0, secure));
+  h.append("Set-Cookie", cookie(RETURN_COOKIE, "", 0, secure));
 
   if (!code || !state || !storedState || !verifier || state !== storedState) {
     h.set("content-type", "text/plain; charset=utf-8");
@@ -82,6 +99,7 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
     env.JWT_SECRET,
   );
   h.append("Set-Cookie", sessionCookie(token, secure));
-  h.set("location", "/dashboard");
+  // Resume the MCP authorization request if we came from it; else land on the dashboard.
+  h.set("location", returnTo ?? "/dashboard");
   return new Response(null, { status: 302, headers: h });
 }

@@ -12,15 +12,30 @@ Claude Code / any MCP client                 Browser (dashboard)
         ▼                                            ▼
 Cloudflare Worker
    ├─ /auth/google|callback|logout   in-worker Google OAuth → signed session cookie
-   ├─ POST /mcp                      remote MCP (JSON-RPC)         — bearer token
+   ├─ POST /mcp                      remote MCP (JSON-RPC)         — OAuth JWT OR static bearer
+   ├─ /.well-known/oauth-*           MCP OAuth discovery (RFC 8414 / 9728)  — public
+   ├─ /oauth/register|authorize|token  MCP authorization server (OAuth 2.1 + PKCE)
    ├─ .../api/...                    REST, per-user                — bearer OR session
-   ├─ /  /account                    dashboard                     — Google session
+   ├─ /  /dashboard  /account        dashboard                     — Google session
+   ├─ /personal                      "Not work" quarantine page    — Google session
    ├─ /admin                         admin console (block/delete)  — ADMIN_EMAIL session
    └─ /admin/...                     admin JSON API                — ADMIN_EMAIL OR ADMIN_TOKEN
         │
         ▼
-   D1 (SQLite)   users + achievements(user_id)
+   D1 (SQLite)   users + achievements(user_id, kind)
+   Workers AI    classifies work vs personal/diary (env.AI)
 ```
+
+- **MCP auth works with ANY compliant client, not just Claude Code.** The Worker is a full
+  OAuth 2.1 authorization server (dynamic client registration, `/authorize` + PKCE,
+  `/token`) that authenticates the human through the same Google login as the dashboard.
+  Clients discover all of this from the `/.well-known/*` documents and the `WWW-Authenticate`
+  header on an unauthenticated `/mcp`. A static per-user bearer token still works too (for
+  Claude Code CLI, curl, the stdio server).
+- **Work-only, enforced.** Every write is classified (Workers AI, heuristic fallback). Only
+  `kind='work'` reaches the dashboard and the résumé/LinkedIn exports; personal/diary entries
+  are quarantined onto `/personal` and can never leak onto a résumé — even if a client writes
+  straight to `/api`.
 
 - **Multi-tenant:** every achievement carries a `user_id`; every query is scoped `WHERE user_id = ?`. Users never see each other's data.
 - **Dashboard identity = Google via in-worker OAuth** (`arctic`, authorization-code + PKCE — the same mechanism as `PersonalBlog-CMS`, no Cloudflare Access needed). After the code exchange the Worker trusts the email only if Google marks it verified, then mints an **HS256 session cookie** (`jose`, signed with `JWT_SECRET`). Identity is inside the signed payload, so it can't be forged.
@@ -85,25 +100,72 @@ curl -X POST   https://<worker>/admin/users/<id>/unblock -H "Authorization: Bear
 curl -X DELETE https://<worker>/admin/users/<id>         -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-## Connecting a Claude Code client (per user)
+## Connecting an MCP client
 
-Get your API token from the dashboard **Account** page (or rotate it there), then:
+**Where the server is:** the MCP endpoint is
+
+```
+https://bragtracker.akhileshthykkat.in/mcp
+```
+
+(`https://<your-worker-domain>/mcp` for any other deployment). That single URL is all a
+client needs — it discovers auth automatically.
+
+There are two ways to authenticate, and every client supports at least one:
+
+### A) OAuth — works with any spec-compliant client (recommended)
+
+Paste the URL above into the client's "add MCP server / add connector" box. The client
+registers itself, sends you through Google sign-in + a one-tap consent screen, and stores
+the token. No hand-copied secrets. Verified to follow the standard flow — per client:
+
+| Client | How to add |
+|---|---|
+| **Claude.ai** (web/desktop) | Settings → Connectors → *Add custom connector* → paste the `/mcp` URL |
+| **Claude Code** (CLI) | `claude mcp add --transport http brag-tracker https://<domain>/mcp --scope user` (opens the browser for OAuth) |
+| **ChatGPT** | Settings → Connectors (developer mode) → *Add* → paste the `/mcp` URL |
+| **Cursor** | `~/.cursor/mcp.json` → `{ "mcpServers": { "brag-tracker": { "url": "https://<domain>/mcp" } } }` |
+| **VS Code / Windsurf** | Add an MCP server of type **HTTP** with the `/mcp` URL |
+
+### B) Static bearer token (Claude Code CLI, curl, scripts)
+
+Get your token from the dashboard **Account** page (or rotate it there), then:
 
 ```bash
-claude mcp add --transport http brag-tracker https://<worker>/mcp \
+claude mcp add --transport http brag-tracker https://<domain>/mcp \
   --scope user --header "Authorization: Bearer <your API token>"
 ```
 
-A local **stdio** server (`src/mcp/server.ts` → `pnpm mcp:build`) is also kept for local use; point `BRAG_API_URL` at the Worker and `BRAG_API_TOKEN` at your personal token.
+A local **stdio** server (`src/mcp/server.ts` → `pnpm mcp:build`) is also kept for local
+use; point `BRAG_API_URL` at the Worker and `BRAG_API_TOKEN` at your personal token.
+
+### Verify before you click
+
+Before connecting a GUI client, confirm discovery is healthy — this replays exactly what a
+compliant client checks:
+
+```bash
+scripts/verify-oauth.sh https://<domain>
+```
+
+All checks should pass. (Run against `http://localhost:8787` under `wrangler dev`; the
+`WWW-Authenticate` check is skipped locally because `DEV_EMAIL` auto-authenticates `/mcp`.)
 
 ## MCP tools
 
 | tool | purpose |
 |---|---|
-| `log_achievement` | record a completed piece of work |
+| `log_achievement` | record a completed piece of work (non-work input is quarantined) |
 | `list_achievements` | list, filter by project/skill/status |
 | `update_achievement` | enrich/correct an existing entry |
+| `delete_achievement` | remove a duplicate/folded entry |
+| `rearrange_achievements` | group entries by project, persist the order |
 | `export_achievements` | get résumé bullets or LinkedIn posts |
+
+All writes are **work-only**: entries the classifier flags as personal or diary are stored
+but quarantined to `/personal` and excluded from every export. The tools instruct the
+calling model to keep the tracker professional and to tell the user non-work logging isn't
+supported here.
 
 ## Dashboard
 

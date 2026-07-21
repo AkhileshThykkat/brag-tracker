@@ -7,6 +7,12 @@ binding = "DB"
 database_name = "brag_tracker"
 database_id = "8def16fa-6db1-4615-8001-94c34e2353d7"
 
+# Workers AI: classifies work vs non-work entries so personal/diary notes never reach the
+# résumé. Bound as env.AI. Under local `wrangler dev` this may be absent (no account
+# binding) — classification then falls back to a keyword heuristic. See lib/classify.ts.
+[ai]
+binding = "AI"
+
 # Secrets (NOT set here — set via `wrangler secret put`):
 #   ADMIN_TOKEN           -> bearer token for scripted /admin provisioning
 #   ADMIN_EMAIL           -> the single Google email granted admin

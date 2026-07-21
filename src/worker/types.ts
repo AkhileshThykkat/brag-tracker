@@ -1,12 +1,19 @@
+// Kind of entry. Only 'work' shows in the résumé/LinkedIn exports and main dashboard;
+// the rest are quarantined to the "Not work" page.
+export type Kind = "work" | "personal" | "diary";
+
 export interface Env {
   DB: D1Database;
+  // Workers AI binding — used to classify work vs non-work. Optional: absent under local
+  // `wrangler dev` (no account binding), where classification falls back to a heuristic.
+  AI?: Ai;
   ADMIN_TOKEN: string; // bearer token guarding /admin (scripted provisioning path)
   ADMIN_EMAIL: string; // the one Google email granted admin
   // In-worker Google OAuth (shared client with PersonalBlog-CMS).
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   JWT_SECRET: string; // HS256 key for signing the dashboard session cookie
-  SITE_URL: string; // e.g. "https://bragtracker.akhileshthykkat.in" — OAuth redirect base
+  SITE_URL: string; // e.g. "https://bragtracker.akhileshthykkat.in", the OAuth redirect base
   // LOCAL DEV ONLY: stand-in identity so the dashboard is reachable under `wrangler dev`
   // without a real Google round-trip. Ignored once GOOGLE_CLIENT_ID is set.
   DEV_EMAIL?: string;
@@ -33,6 +40,7 @@ export interface Achievement {
   status: string;
   occurred_on: string;
   created_at: string;
+  kind: Kind;
 }
 
 // Shape accepted from the MCP server on create/update.

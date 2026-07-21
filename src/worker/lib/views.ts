@@ -164,7 +164,10 @@ footer.foot .sp{flex:1}
 .authcard h1{font-size:20px;margin:16px 0 8px}
 .authline{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-align:left;font-size:12.5px;line-height:1.7;margin-top:16px}
 .authbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:18px}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:620px;width:92%;padding:20px}
+/* margin:auto restores centering — the global reset above (star margin:0) kills the UA
+   dialog's auto-margin, which otherwise pins showModal() dialogs to the top. */
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:620px;width:92%;padding:20px;margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{font-family:'IBM Plex Mono',monospace;font-size:16px;margin-bottom:10px}
 textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;font:12.5px/1.5 'IBM Plex Mono',ui-monospace,monospace}
 `;
@@ -176,13 +179,14 @@ interface Ctx {
   isAdmin: boolean;
 }
 
-function nav(ctx: Ctx, active: "home" | "account" | "admin"): string {
+function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork"): string {
   const on = (k: string) => (active === k ? " on" : "");
   return `<div class="nav"><div class="in">
     <span class="brand mono">brag<span class="tick">·</span>tracker<span class="caret"></span></span>
     <span class="sp"></span>
     <nav class="links">
       <a href="/dashboard" class="${on("home")}">achievements</a>
+      <a href="/personal" class="${on("notwork")}">not work</a>
       <a href="/account" class="${on("account")}">account</a>
       ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
       <a href="/auth/logout">sign out</a>
@@ -278,6 +282,27 @@ async function doExport(fmt){
 async function copyText(){await navigator.clipboard.writeText(document.getElementById('dlgText').value);document.getElementById('copied').textContent='copied ✓';}
 applyFilter();
 </script>`,
+  );
+}
+
+// Quarantine page: entries the classifier flagged as personal/diary. Kept out of the main
+// dashboard and every export; shown here so nothing the user said is silently lost.
+export function personalPage(items: Achievement[], ctx: Ctx): string {
+  const notWorkCard = (a: Achievement): string =>
+    card(a).replace('<span class="pill ' , `<span class="pill kind-${esc(a.kind)}">${esc(a.kind)}</span> <span class="pill `);
+  const body =
+    items.length === 0
+      ? `<div class="empty">// nothing here. Non-work entries (personal wins, journal notes) would land here, never on your résumé</div>`
+      : items.map(notWorkCard).join("");
+  return page(
+    "brag-tracker · not work",
+    `${nav(ctx, "notwork")}
+<div class="wrap">
+  <div class="ey">// set aside</div>
+  <h1>Not work</h1>
+  <div class="sub">brag-tracker is for work achievements. These were flagged as personal or diary entries, so they stay off your résumé and LinkedIn exports.</div>
+  <div id="list" style="margin-top:16px">${body}</div>
+</div>`,
   );
 }
 
@@ -513,5 +538,33 @@ export function forbiddenPage(): string {
       <div class="note">Admin only.</div>
       <a class="btn" href="/" style="display:inline-block;margin-top:12px">back</a>
     </div>`,
+  );
+}
+
+// Shared centered notice used by the 404 / 500 pages. Kept nav-free: an errored or unknown
+// route may hit an unauthenticated visitor, and there's nothing to navigate anyway.
+function noticePage(title: string, code: string, heading: string, note: string): string {
+  return page(
+    title,
+    `<div class="authwrap"><div class="authcard">
+      <div class="brand mono" style="font-size:20px">brag<span class="tick">·</span>tracker</div>
+      <div class="authline mono"><span class="c-comment">// ${esc(code)}</span></div>
+      <h1>${esc(heading)}</h1>
+      <div class="note">${esc(note)}</div>
+      <div class="note" style="margin-top:16px"><a href="/">back to home</a></div>
+    </div></div>`,
+  );
+}
+
+export function notFoundPage(): string {
+  return noticePage("brag-tracker · not found", "404", "Page not found", "That page doesn't exist here.");
+}
+
+export function serverErrorPage(): string {
+  return noticePage(
+    "brag-tracker · error",
+    "500",
+    "Something went wrong",
+    "An unexpected error occurred on our side. Try again in a moment.",
   );
 }

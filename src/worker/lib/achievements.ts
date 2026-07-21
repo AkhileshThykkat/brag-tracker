@@ -1,4 +1,4 @@
-import type { Achievement, AchievementInput, Env } from "../types";
+import type { Achievement, AchievementInput, Env, Kind } from "../types";
 
 const VALID_STATUS = new Set(["shipped", "in-progress", "prototype"]);
 
@@ -16,6 +16,7 @@ interface Row {
   occurred_on: string;
   created_at: string;
   sort_order: number;
+  kind: Kind;
 }
 
 function parseJsonArray(raw: string): any[] {
@@ -41,6 +42,7 @@ function rowToAchievement(row: Row): Achievement {
     status: row.status,
     occurred_on: row.occurred_on,
     created_at: row.created_at,
+    kind: row.kind,
   };
 }
 
@@ -64,10 +66,20 @@ export function validateInput(input: Partial<AchievementInput>, requireCore: boo
 export async function listAchievements(
   env: Env,
   userId: number,
-  filters: { project?: string; skill?: string; status?: string } = {},
+  filters: { project?: string; skill?: string; status?: string; kind?: Kind | "non-work" } = {},
 ): Promise<Achievement[]> {
   const clauses: string[] = ["user_id = ?"];
   const binds: unknown[] = [userId];
+  // Quarantine by default: with no explicit kind, only WORK entries are returned. So every
+  // existing caller (dashboard, exports) is work-only automatically, and code that forgets
+  // to filter still can't leak a personal/diary entry. Pass kind:"non-work" for the
+  // quarantine page, or a specific kind to target one.
+  if (filters.kind === "non-work") {
+    clauses.push("kind != 'work'");
+  } else {
+    clauses.push("kind = ?");
+    binds.push(filters.kind ?? "work");
+  }
   if (filters.project) {
     clauses.push("project = ?");
     binds.push(filters.project);
@@ -99,7 +111,8 @@ export async function getAchievement(env: Env, userId: number, id: number): Prom
 export async function getManyAchievements(env: Env, userId: number, ids: number[]): Promise<Achievement[]> {
   if (ids.length === 0) return [];
   const placeholders = ids.map(() => "?").join(",");
-  const sql = `SELECT * FROM achievements WHERE user_id = ? AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`;
+  // Work-only: export by id must never pull a quarantined entry onto a résumé.
+  const sql = `SELECT * FROM achievements WHERE user_id = ? AND kind = 'work' AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`;
   const { results } = await env.DB.prepare(sql).bind(userId, ...ids).all<Row>();
   return (results ?? []).map(rowToAchievement);
 }
@@ -119,7 +132,7 @@ export async function deleteAchievement(env: Env, userId: number, id: number): P
 // as sort_order 1..N. Returns the number of rows reordered.
 export async function rearrangeByProject(env: Env, userId: number): Promise<number> {
   const { results } = await env.DB.prepare(
-    `SELECT id FROM achievements WHERE user_id = ?
+    `SELECT id FROM achievements WHERE user_id = ? AND kind = 'work'
      ORDER BY project ASC, occurred_on DESC, id DESC`,
   )
     .bind(userId)
@@ -137,12 +150,13 @@ export async function createAchievement(
   env: Env,
   userId: number,
   input: AchievementInput,
+  kind: Kind = "work",
 ): Promise<Achievement> {
   const occurred = input.occurred_on ?? new Date().toISOString().slice(0, 10);
   const result = await env.DB.prepare(
     `INSERT INTO achievements
-       (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on, kind)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      RETURNING id`,
   )
     .bind(
@@ -157,8 +171,10 @@ export async function createAchievement(
       JSON.stringify(input.links ?? []),
       input.status ?? "shipped",
       occurred,
+      kind,
     )
     .first<{ id: number }>();
+  // getAchievement is unscoped by kind, so it still returns the just-created row.
   const created = await getAchievement(env, userId, result!.id);
   return created!;
 }
@@ -168,6 +184,7 @@ export async function updateAchievement(
   userId: number,
   id: number,
   patch: Partial<AchievementInput>,
+  kind?: Kind,
 ): Promise<Achievement | null> {
   const existing = await getAchievement(env, userId, id);
   if (!existing) return null;
@@ -178,6 +195,9 @@ export async function updateAchievement(
     sets.push(`${col} = ?`);
     binds.push(value);
   };
+
+  // Re-classified kind (only passed when the edit touched the text fields).
+  if (kind !== undefined) setField("kind", kind);
 
   if (patch.title !== undefined) setField("title", patch.title.trim());
   if (patch.summary !== undefined) setField("summary", patch.summary.trim());

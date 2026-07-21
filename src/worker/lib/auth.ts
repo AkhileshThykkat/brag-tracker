@@ -1,6 +1,7 @@
 import type { Env } from "../types";
 import { getSession } from "./session";
 import { ensureUser, isUserBlocked, userIdForToken } from "./users";
+import { verifyAccessToken } from "./mcp_auth/access_token";
 
 // Two front doors:
 //   - MCP / API clients authenticate with a personal bearer token (per-user).
@@ -46,14 +47,21 @@ export function hasValidAdminToken(req: Request, env: Env): boolean {
 
 // Resolve the caller to an identity, or null if unauthenticated.
 export async function identify(req: Request, env: Env): Promise<Identity | null> {
-  // 1. Personal bearer token (MCP client / API). Not the admin token.
+  // 1. Bearer token (MCP client / API). Not the admin token.
   const token = bearer(req);
   if (token && !safeEqual(token, env.ADMIN_TOKEN)) {
+    // 1a. MCP OAuth access token (a JWT we minted, aud-bound to /mcp). A JWT has three
+    // dot-separated parts, so we only attempt verification for that shape.
+    if (token.split(".").length === 3) {
+      const mcpUser = await verifyAccessToken(env, token);
+      if (mcpUser) return { userId: mcpUser, email: null, isAdmin: false, blocked: await isUserBlocked(env, mcpUser) };
+    }
+    // 1b. Personal static bearer token (dashboard-issued; Claude Code CLI, curl, stdio).
     const id = await userIdForToken(env, token);
     if (id) return { userId: id, email: null, isAdmin: false, blocked: await isUserBlocked(env, id) };
   }
 
-  // 2. Dashboard session (Google OAuth) — verified email -> tenant.
+  // 2. Dashboard session (Google OAuth): verified email -> tenant.
   // Open signup: anyone who passes Google login gets a tenant auto-created on first
   // visit. Admin (ADMIN_EMAIL) is the only privileged identity and can delete users.
   const session = await getSession(req, env.JWT_SECRET);
@@ -67,6 +75,16 @@ export async function identify(req: Request, env: Env): Promise<Identity | null>
   }
 
   return null;
+}
+
+// Human (browser) identity only: the Google session, or the local DEV_EMAIL stand-in.
+// Deliberately ignores bearer tokens — used by the OAuth consent screen, where the actor
+// must be a logged-in person, not a machine token. Returns null if not logged in.
+export async function browserIdentity(req: Request, env: Env): Promise<{ email: string; name: string } | null> {
+  const session = await getSession(req, env.JWT_SECRET);
+  if (session?.email) return { email: session.email.toLowerCase(), name: session.name };
+  const dev = devEmail(env);
+  return dev ? { email: dev, name: dev.split("@")[0] } : null;
 }
 
 // For /mcp and /api: resolve to an active user id, or null (unauthenticated or blocked).

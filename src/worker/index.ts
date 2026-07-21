@@ -1,20 +1,23 @@
 import type { AchievementInput, Env } from "./types";
-import { html, json, text } from "./lib/http";
+import { CORS, html, json, preflight, text } from "./lib/http";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
 import { handleGoogleCallback, startGoogleLogin } from "./lib/oauth";
+import { authorizationServerMetadata, protectedResourceMetadata } from "./lib/mcp_auth/metadata";
+import { handleRegister } from "./lib/mcp_auth/register";
+import { handleAuthorize } from "./lib/mcp_auth/authorize";
+import { handleToken } from "./lib/mcp_auth/token";
 import { clearSessionCookie } from "./lib/session";
 import { createUser, deleteUser, listUsers, rotateApiToken, setBlocked } from "./lib/users";
 import { handleMcp } from "./lib/mcp";
 import {
-  createAchievement,
   deleteAchievement,
   getAchievement,
   getManyAchievements,
   listAchievements,
   rearrangeByProject,
-  updateAchievement,
   validateInput,
 } from "./lib/achievements";
+import { logAchievement, reviseAchievement } from "./lib/achievements_service";
 import { exportAs } from "./lib/exporters";
 import {
   accountPage,
@@ -25,6 +28,9 @@ import {
   landingPage,
   loggedOutPage,
   loginPage,
+  notFoundPage,
+  personalPage,
+  serverErrorPage,
 } from "./lib/views";
 
 // Authenticated pages must never be cached, otherwise the browser can re-serve them
@@ -37,6 +43,26 @@ export default {
     const { pathname } = url;
 
     try {
+      // CORS preflight for every machine-facing endpoint (MCP + OAuth + discovery).
+      // Browser-origin clients send this before the real request; answer it up front.
+      if (req.method === "OPTIONS" && (pathname === "/mcp" || pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/"))) {
+        return preflight();
+      }
+
+      // --- MCP discovery (public, unauthenticated) ---
+      // RFC 9728 / RFC 8414 metadata that lets any compliant client bootstrap OAuth.
+      if (pathname === "/.well-known/oauth-protected-resource") {
+        return json(protectedResourceMetadata(env), 200, CORS);
+      }
+      if (pathname === "/.well-known/oauth-authorization-server") {
+        return json(authorizationServerMetadata(env), 200, CORS);
+      }
+      // RFC 7591 dynamic client registration.
+      if (pathname === "/oauth/register") return handleRegister(req, env);
+      // Authorization-code + PKCE flow (authenticates via the same Google login).
+      if (pathname === "/oauth/authorize") return handleAuthorize(req, env);
+      if (pathname === "/oauth/token") return handleToken(req, env);
+
       // --- Google OAuth (in-worker) ---
       if (pathname === "/auth/google") return startGoogleLogin(env);
       if (pathname === "/auth/callback") return handleGoogleCallback(req, env);
@@ -60,6 +86,15 @@ export default {
         if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
         const items = await listAchievements(env, id.userId);
         return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
+      }
+
+      // --- "Not work" page: classifier-quarantined personal/diary entries ---
+      if (pathname === "/personal") {
+        const id = await identify(req, env);
+        if (!id) return html(loginPage(), 200, NO_STORE);
+        if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
+        const items = await listAchievements(env, id.userId, { kind: "non-work" });
+        return html(personalPage(items, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
       }
 
       // --- Account: your email + self-service API token rotation ---
@@ -128,8 +163,13 @@ export default {
       if (pathname === "/mcp") {
         const userId = await resolveUserId(req, env);
         if (!userId) {
+          // Point compliant clients at our protected-resource metadata (RFC 9728) so they
+          // can discover the authorization server and run OAuth. Without this, clients that
+          // can't hand-paste a token (Claude.ai, ChatGPT, VS Code) never start the flow.
+          const meta = `${new URL(env.SITE_URL).origin}/.well-known/oauth-protected-resource`;
           return json({ error: "unauthorized" }, 401, {
-            "www-authenticate": 'Bearer realm="brag-tracker"',
+            ...CORS,
+            "www-authenticate": `Bearer resource_metadata="${meta}", error="invalid_token"`,
           });
         }
         return handleMcp(req, env, userId);
@@ -142,12 +182,29 @@ export default {
         return handleApi(req, env, url, userId);
       }
 
-      return json({ error: "not found" }, 404);
+      // Unmatched: JSON 404 for machine routes, an HTML page for browsers.
+      return isMachinePath(pathname)
+        ? json({ error: "not found" }, 404)
+        : html(notFoundPage(), 404, NO_STORE);
     } catch (err) {
-      return json({ error: "internal error", detail: String(err) }, 500);
+      // Same split for unexpected failures: API/MCP callers get JSON + detail, humans get
+      // a readable page (no internal detail leaked to the browser).
+      if (isMachinePath(pathname)) return json({ error: "internal error", detail: String(err) }, 500);
+      return html(serverErrorPage(), 500, NO_STORE);
     }
   },
 } satisfies ExportedHandler<Env>;
+
+// Routes consumed by machines (JSON errors) vs. browsers (HTML error pages).
+function isMachinePath(pathname: string): boolean {
+  return (
+    pathname === "/mcp" ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/admin/") ||
+    pathname.startsWith("/oauth/") ||
+    pathname.startsWith("/.well-known/")
+  );
+}
 
 // Admin = the ADMIN_EMAIL Google identity OR the ADMIN_TOKEN bearer.
 async function isAdmin(req: Request, env: Env): Promise<boolean> {
@@ -196,8 +253,9 @@ async function handleApi(req: Request, env: Env, url: URL, userId: number): Prom
       if (!patch || typeof patch !== "object") return json({ error: "invalid json body" }, 400);
       const err = validateInput(patch, false);
       if (err) return json({ error: err }, 400);
-      const updated = await updateAchievement(env, userId, id, patch);
-      return updated ? json(updated) : json({ error: "not found" }, 404);
+      const res = await reviseAchievement(env, userId, id, patch);
+      if (!res) return json({ error: "not found" }, 404);
+      return json({ ...res.achievement, quarantined: res.quarantined, note: res.message || undefined });
     }
     if (req.method === "DELETE") {
       const removed = await deleteAchievement(env, userId, id);
@@ -221,8 +279,8 @@ async function handleApi(req: Request, env: Env, url: URL, userId: number): Prom
       if (!body || typeof body !== "object") return json({ error: "invalid json body" }, 400);
       const err = validateInput(body, true);
       if (err) return json({ error: err }, 400);
-      const created = await createAchievement(env, userId, body as AchievementInput);
-      return json(created, 201);
+      const res = await logAchievement(env, userId, body as AchievementInput);
+      return json({ ...res.achievement, quarantined: res.quarantined, note: res.message || undefined }, 201);
     }
     return json({ error: "method not allowed" }, 405);
   }

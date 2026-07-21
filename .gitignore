@@ -5,3 +5,4 @@ dist/
 admin-credentials.local.txt
 *.log
 .DS_Store
+plan.md
