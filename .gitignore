@@ -6,3 +6,13 @@ admin-credentials.local.txt
 *.log
 .DS_Store
 plan.md
+
+# Private self-host Cloudflare configuration. Keep the example template
+# tracked while ignoring operator-specific identifiers and values.
+wrangler.selfhost.toml
+wrangler.selfhost.*.toml
+!wrangler.selfhost.example.toml
+
+# Local-first/self-host runtime data; never commit SQLite files or journals.
+data/bragger.sqlite*
+.selfhost-data/

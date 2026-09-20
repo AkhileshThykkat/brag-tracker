@@ -1,0 +1,327 @@
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import type { LocalDatabase } from "./database";
+import type {
+  Achievement,
+  AchievementInput,
+  AchievementStatus,
+  Kind,
+  ListFilters,
+  LocalUser,
+} from "./types.ts";
+
+const VALID_STATUSES = new Set<AchievementStatus>(["shipped", "in-progress", "prototype"]);
+const MAX_TITLE = 240;
+const MAX_TEXT = 20_000;
+const MAX_SKILLS = 40;
+const MAX_LINKS = 20;
+
+interface AchievementRow {
+  id: number;
+  user_id: number;
+  title: string;
+  summary: string;
+  what_i_did: string;
+  impact: string;
+  skills: string;
+  complexity: string;
+  project: string;
+  links: string;
+  status: AchievementStatus;
+  occurred_on: string;
+  created_at: string;
+  sort_order: number;
+  kind: Kind;
+}
+
+interface UserRow {
+  id: number;
+  name: string;
+  email: string;
+  blocked: number;
+  created_at: string;
+}
+
+function hashToken(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function newToken(prefix: string): string {
+  return `${prefix}${randomBytes(24).toString("hex")}`;
+}
+
+function encodePassword(password: string, salt = randomBytes(16)): { encoded: string; salt: string } {
+  const derived = scryptSync(password, salt, 32, { N: 16_384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 });
+  return { encoded: `scrypt$${salt.toString("base64url")}$${derived.toString("base64url")}`, salt: salt.toString("base64url") };
+}
+
+function passwordMatches(password: string, encoded: string): boolean {
+  const [algorithm, saltValue, digestValue] = encoded.split("$");
+  if (algorithm !== "scrypt" || !saltValue || !digestValue) return false;
+  try {
+    const expected = Buffer.from(digestValue, "base64url");
+    const actual = scryptSync(password, Buffer.from(saltValue, "base64url"), expected.length, {
+      N: 16_384,
+      r: 8,
+      p: 1,
+      maxmem: 32 * 1024 * 1024,
+    });
+    return expected.length === actual.length && timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
+}
+
+function parseJson<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function rowToAchievement(row: AchievementRow): Achievement {
+  return {
+    id: row.id,
+    title: row.title,
+    summary: row.summary,
+    what_i_did: row.what_i_did,
+    impact: row.impact,
+    skills: parseJson<string[]>(row.skills, []),
+    complexity: row.complexity,
+    project: row.project,
+    links: parseJson<{ label: string; url: string }[]>(row.links, []),
+    status: row.status,
+    occurred_on: row.occurred_on,
+    created_at: row.created_at,
+    kind: row.kind,
+    sort_order: row.sort_order,
+  };
+}
+
+function rowToUser(row: UserRow): LocalUser {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    blocked: Boolean(row.blocked),
+    created_at: row.created_at,
+  };
+}
+
+export function validateAchievementInput(input: Partial<AchievementInput>, requireCore: boolean): string | null {
+  if (requireCore && !input.title?.trim()) return "title is required";
+  if (requireCore && !input.summary?.trim()) return "summary is required";
+  if (input.title !== undefined && (!input.title.trim() || input.title.length > MAX_TITLE)) return `title must be 1-${MAX_TITLE} characters`;
+  if (input.summary !== undefined && input.summary.length > MAX_TEXT) return `summary is too long`;
+  for (const [key, value] of Object.entries(input)) {
+    if (["what_i_did", "impact", "complexity", "project"].includes(key) && typeof value === "string" && value.length > MAX_TEXT) {
+      return `${key} is too long`;
+    }
+  }
+  if (input.status !== undefined && !VALID_STATUSES.has(input.status)) return "status must be shipped, in-progress, or prototype";
+  if (input.occurred_on !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(input.occurred_on)) return "occurred_on must be YYYY-MM-DD";
+  if (input.skills !== undefined && (!Array.isArray(input.skills) || input.skills.length > MAX_SKILLS || input.skills.some((item) => typeof item !== "string"))) {
+    return `skills must be an array of at most ${MAX_SKILLS} strings`;
+  }
+  if (input.links !== undefined && (!Array.isArray(input.links) || input.links.length > MAX_LINKS)) return `links must contain at most ${MAX_LINKS} items`;
+  if (input.links?.some((link) => !link || typeof link.label !== "string" || typeof link.url !== "string")) return "links must contain label and url strings";
+  return null;
+}
+
+export class LocalStore {
+  private readonly database: LocalDatabase;
+
+  constructor(database: LocalDatabase) {
+    this.database = database;
+  }
+
+  ownerCount(): number {
+    return Number(this.database.get<{ count: number }>("SELECT COUNT(*) AS count FROM users")?.count ?? 0);
+  }
+
+  createOwner(input: { name: string; email: string; password: string }): { user: LocalUser; apiToken: string } {
+    if (this.ownerCount() > 0) throw new Error("local owner already exists");
+    if (!input.name.trim() || !input.email.trim() || input.password.length < 12) {
+      throw new Error("name, email, and a password of at least 12 characters are required");
+    }
+    const apiToken = newToken("bt_");
+    const password = encodePassword(input.password);
+    const result = this.database.run(
+      `INSERT INTO users(name, email, api_token_hash, password_hash, password_salt)
+       VALUES (?, ?, ?, ?, ?)` ,
+      input.name.trim(),
+      input.email.trim().toLowerCase(),
+      hashToken(apiToken),
+      password.encoded,
+      password.salt,
+    );
+    const user = this.database.get<UserRow>(
+      "SELECT id, name, email, blocked, created_at FROM users WHERE id = ?",
+      Number(result.lastInsertRowid),
+    );
+    if (!user) throw new Error("owner was created but could not be read back");
+    return { user: rowToUser(user), apiToken };
+  }
+
+  authenticateToken(token: string): number | null {
+    const row = this.database.get<{ id: number }>(
+      "SELECT id FROM users WHERE api_token_hash = ? AND blocked = 0",
+      hashToken(token),
+    );
+    return row?.id ?? null;
+  }
+
+  authenticatePassword(email: string, password: string, sessionTtlSeconds: number): { userId: number; sessionToken: string } | null {
+    const row = this.database.get<UserRow & { password_hash: string }>(
+      "SELECT id, name, email, blocked, created_at, password_hash FROM users WHERE email = ?",
+      email.trim().toLowerCase(),
+    );
+    if (!row || row.blocked || !passwordMatches(password, row.password_hash)) return null;
+    const sessionToken = newToken("ls_");
+    this.database.run(
+      "INSERT INTO local_sessions(token_hash, user_id, expires_at) VALUES (?, ?, ?)",
+      hashToken(sessionToken),
+      row.id,
+      Math.floor(Date.now() / 1000) + sessionTtlSeconds,
+    );
+    return { userId: row.id, sessionToken };
+  }
+
+  authenticateSession(token: string): number | null {
+    const row = this.database.get<{ id: number }>(
+      `SELECT users.id
+       FROM local_sessions JOIN users ON users.id = local_sessions.user_id
+       WHERE local_sessions.token_hash = ? AND local_sessions.expires_at > ? AND users.blocked = 0`,
+      hashToken(token),
+      Math.floor(Date.now() / 1000),
+    );
+    return row?.id ?? null;
+  }
+
+  getAchievement(userId: number, id: number): Achievement | null {
+    const row = this.database.get<AchievementRow>("SELECT * FROM achievements WHERE user_id = ? AND id = ?", userId, id);
+    return row ? rowToAchievement(row) : null;
+  }
+
+  listAchievements(userId: number, filters: ListFilters = {}): Achievement[] {
+    const clauses = ["user_id = ?"];
+    const params: (string | number)[] = [userId];
+    if (filters.kind === "non-work") clauses.push("kind != 'work'");
+    else {
+      clauses.push("kind = ?");
+      params.push(filters.kind ?? "work");
+    }
+    if (filters.project) {
+      clauses.push("project = ?");
+      params.push(filters.project);
+    }
+    if (filters.skill) {
+      clauses.push("skills LIKE ?");
+      params.push(`%"${filters.skill}"%`);
+    }
+    if (filters.status) {
+      clauses.push("status = ?");
+      params.push(filters.status);
+    }
+    return this.database
+      .all<AchievementRow>(
+        `SELECT * FROM achievements WHERE ${clauses.join(" AND ")} ORDER BY sort_order ASC, occurred_on DESC, id DESC`,
+        ...params,
+      )
+      .map(rowToAchievement);
+  }
+
+  createAchievement(userId: number, input: AchievementInput, kind: Kind = "work"): Achievement {
+    const validationError = validateAchievementInput(input, true);
+    if (validationError) throw new Error(validationError);
+    const result = this.database.run(
+      `INSERT INTO achievements
+        (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on, kind)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      userId,
+      input.title.trim(),
+      input.summary.trim(),
+      input.what_i_did?.trim() ?? "",
+      input.impact?.trim() ?? "",
+      JSON.stringify(input.skills ?? []),
+      input.complexity?.trim() ?? "",
+      input.project?.trim() ?? "",
+      JSON.stringify(input.links ?? []),
+      input.status ?? "shipped",
+      input.occurred_on ?? new Date().toISOString().slice(0, 10),
+      kind,
+    );
+    return this.getAchievement(userId, Number(result.lastInsertRowid))!;
+  }
+
+  updateAchievement(userId: number, id: number, patch: Partial<AchievementInput>): Achievement | null {
+    const validationError = validateAchievementInput(patch, false);
+    if (validationError) throw new Error(validationError);
+    if (!this.getAchievement(userId, id)) return null;
+    const fields: string[] = [];
+    const values: (string | number)[] = [];
+    const set = (field: string, value: string | number) => {
+      fields.push(`${field} = ?`);
+      values.push(value);
+    };
+    if (patch.title !== undefined) set("title", patch.title.trim());
+    if (patch.summary !== undefined) set("summary", patch.summary.trim());
+    if (patch.what_i_did !== undefined) set("what_i_did", patch.what_i_did.trim());
+    if (patch.impact !== undefined) set("impact", patch.impact.trim());
+    if (patch.skills !== undefined) set("skills", JSON.stringify(patch.skills));
+    if (patch.complexity !== undefined) set("complexity", patch.complexity.trim());
+    if (patch.project !== undefined) set("project", patch.project.trim());
+    if (patch.links !== undefined) set("links", JSON.stringify(patch.links));
+    if (patch.status !== undefined) set("status", patch.status);
+    if (patch.occurred_on !== undefined) set("occurred_on", patch.occurred_on);
+    if (fields.length === 0) return this.getAchievement(userId, id);
+    values.push(id, userId);
+    this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`, ...values);
+    return this.getAchievement(userId, id);
+  }
+
+  deleteAchievement(userId: number, id: number): boolean {
+    return this.database.run("DELETE FROM achievements WHERE id = ? AND user_id = ?", id, userId).changes > 0;
+  }
+
+  rearrangeAchievements(userId: number): number {
+    const rows = this.database.all<{ id: number }>(
+      "SELECT id FROM achievements WHERE user_id = ? AND kind = 'work' ORDER BY project ASC, occurred_on DESC, id DESC",
+      userId,
+    );
+    return this.database.transaction(() => {
+      rows.forEach((row, index) => this.database.run("UPDATE achievements SET sort_order = ? WHERE id = ? AND user_id = ?", index + 1, row.id, userId));
+      return rows.length;
+    });
+  }
+
+  getManyAchievements(userId: number, ids: number[]): Achievement[] {
+    if (ids.length === 0) return [];
+    const placeholders = ids.map(() => "?").join(",");
+    return this.database
+      .all<AchievementRow>(
+        `SELECT * FROM achievements WHERE user_id = ? AND kind = 'work' AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`,
+        userId,
+        ...ids,
+      )
+      .map(rowToAchievement);
+  }
+}
+
+export function createResumeExport(achievements: Achievement[]): string {
+  return achievements
+    .map((item) => {
+      const suffix = item.impact ? ` — ${item.impact}` : "";
+      return `- ${item.summary}${suffix}`;
+    })
+    .join("\n");
+}
+
+export function createLinkedInExport(achievements: Achievement[]): string {
+  return achievements
+    .map((item) => {
+      const skills = item.skills.length ? ` Skills: ${item.skills.join(", ")}.` : "";
+      return `${item.title}\n\n${item.summary}${item.impact ? ` ${item.impact}` : ""}${skills}`;
+    })
+    .join("\n\n---\n\n");
+}

@@ -1,0 +1,34 @@
+# Copy this file to wrangler.selfhost.toml before configuring a private
+# Cloudflare deployment. Never copy production values from wrangler.toml.
+
+name = "brag-tracker-selfhost"
+main = "src/worker/index.ts"
+compatibility_date = "2025-01-01"
+
+# Self-hosted Cloudflare mode is deliberately conservative. The application
+# will consume these values as the runtime contract is completed in later
+# roadmap phases.
+[vars]
+ENVIRONMENT = "self-hosted"
+SITE_URL = "https://replace-with-your-domain.example"
+SIGNUP_MODE = "single-user"
+CLASSIFIER_PROVIDER = "heuristic"
+MCP_OAUTH = "off"
+NETWORK_MODE = "restricted"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brag_tracker_selfhost"
+database_id = "REPLACE_WITH_YOUR_SELF_HOST_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Workers AI is intentionally not bound here. Self-hosted deployments use
+# the heuristic classifier until an operator opts into a provider explicitly.
+
+# Secrets are set on this Worker with the same config file, and are never
+# written here:
+#   JWT_SECRET
+#   ADMIN_EMAIL
+#   ADMIN_TOKEN
+#   GOOGLE_CLIENT_ID       (only when Google sign-in is enabled)
+#   GOOGLE_CLIENT_SECRET   (only when Google sign-in is enabled)

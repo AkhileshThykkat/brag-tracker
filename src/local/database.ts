@@ -1,0 +1,193 @@
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import type { HealthStatus } from "./types";
+
+export interface LocalMigration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+export const LOCAL_MIGRATIONS: readonly LocalMigration[] = [
+  {
+    version: 1,
+    name: "core",
+    sql: `
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        api_token_hash TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        password_salt TEXT NOT NULL,
+        blocked INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS achievements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL,
+        what_i_did TEXT NOT NULL DEFAULT '',
+        impact TEXT NOT NULL DEFAULT '',
+        skills TEXT NOT NULL DEFAULT '[]',
+        complexity TEXT NOT NULL DEFAULT '',
+        project TEXT NOT NULL DEFAULT '',
+        links TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'shipped',
+        occurred_on TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        kind TEXT NOT NULL DEFAULT 'work' CHECK (kind IN ('work', 'personal', 'diary'))
+      );
+
+      CREATE TABLE IF NOT EXISTS local_sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        expires_at INTEGER NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+    `,
+  },
+  {
+    version: 2,
+    name: "indexes",
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_local_users_token ON users(api_token_hash);
+      CREATE INDEX IF NOT EXISTS idx_local_achievements_user_order
+        ON achievements(user_id, kind, sort_order, occurred_on DESC, id DESC);
+      CREATE INDEX IF NOT EXISTS idx_local_achievements_project
+        ON achievements(user_id, project);
+      CREATE INDEX IF NOT EXISTS idx_local_sessions_expiry
+        ON local_sessions(expires_at);
+    `,
+  },
+  {
+    version: 3,
+    name: "metadata",
+    sql: `
+      CREATE TABLE IF NOT EXISTS local_metadata (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      INSERT OR IGNORE INTO local_metadata(key, value) VALUES ('schema_contract', 'local-v1');
+    `,
+  },
+] as const;
+
+export class LocalRuntimeError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "LocalRuntimeError";
+  }
+}
+
+export interface LocalDatabase {
+  db: DatabaseSync;
+  migrationVersion: number;
+  close(): void;
+  get<T extends object>(sql: string, ...params: SQLInputValue[]): T | undefined;
+  all<T extends object>(sql: string, ...params: SQLInputValue[]): T[];
+  run(sql: string, ...params: SQLInputValue[]): { changes: number; lastInsertRowid: number | bigint };
+  transaction<T>(callback: () => T): T;
+  health(): Pick<HealthStatus, "database" | "migrations">;
+}
+
+class LocalDatabaseImpl implements LocalDatabase {
+  public readonly db: DatabaseSync;
+  public readonly migrationVersion: number;
+
+  constructor(db: DatabaseSync, migrationVersion: number) {
+    this.db = db;
+    this.migrationVersion = migrationVersion;
+  }
+
+  close(): void {
+    if (this.db.isOpen) this.db.close();
+  }
+
+  get<T extends object>(sql: string, ...params: SQLInputValue[]): T | undefined {
+    return this.db.prepare(sql).get(...params) as unknown as T | undefined;
+  }
+
+  all<T extends object>(sql: string, ...params: SQLInputValue[]): T[] {
+    return this.db.prepare(sql).all(...params) as unknown as T[];
+  }
+
+  run(sql: string, ...params: SQLInputValue[]): { changes: number; lastInsertRowid: number | bigint } {
+    const result = this.db.prepare(sql).run(...params);
+    return {
+      changes: Number(result.changes),
+      lastInsertRowid: result.lastInsertRowid,
+    };
+  }
+
+  transaction<T>(callback: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = callback();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  health(): Pick<HealthStatus, "database" | "migrations"> {
+    this.db.prepare("SELECT 1 AS ok").get();
+    return { database: "ok", migrations: this.migrationVersion };
+  }
+}
+
+export async function openLocalDatabase(databasePath: string): Promise<LocalDatabase> {
+  let DatabaseSync: typeof import("node:sqlite").DatabaseSync;
+  try {
+    ({ DatabaseSync } = await import("node:sqlite"));
+  } catch (error) {
+    throw new LocalRuntimeError(
+      "Local runtime requires Node.js 22.5+ with node:sqlite. Upgrade Node or run the hosted Worker; no SQLite dependency is installed.",
+      { cause: error },
+    );
+  }
+
+  if (databasePath !== ":memory:") await mkdir(dirname(databasePath), { recursive: true });
+
+  const db = new DatabaseSync(databasePath, {
+    enableForeignKeyConstraints: true,
+    timeout: 5_000,
+  });
+  try {
+    db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS local_schema_migrations (
+        version INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+    `);
+
+    const current = (db.prepare("SELECT COALESCE(MAX(version), 0) AS version FROM local_schema_migrations").get() as { version: number }).version;
+    let version = current;
+    for (const migration of LOCAL_MIGRATIONS) {
+      if (migration.version <= current) continue;
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        db.exec(migration.sql);
+        db.prepare("INSERT INTO local_schema_migrations(version, name) VALUES (?, ?)").run(migration.version, migration.name);
+        db.exec("COMMIT");
+        version = migration.version;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw new LocalRuntimeError(`Local migration ${migration.version} (${migration.name}) failed`, { cause: error });
+      }
+    }
+    return new LocalDatabaseImpl(db, version);
+  } catch (error) {
+    if (db.isOpen) db.close();
+    if (error instanceof LocalRuntimeError) throw error;
+    throw new LocalRuntimeError(`Unable to open local SQLite database at ${databasePath}`, { cause: error });
+  }
+}
