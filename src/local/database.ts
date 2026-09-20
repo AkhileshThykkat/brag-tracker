@@ -75,6 +75,22 @@ export const LOCAL_MIGRATIONS: readonly LocalMigration[] = [
       INSERT OR IGNORE INTO local_metadata(key, value) VALUES ('schema_contract', 'local-v1');
     `,
   },
+  {
+    version: 4,
+    name: "classification",
+    sql: `
+      ALTER TABLE achievements ADD COLUMN classification_source TEXT NOT NULL DEFAULT 'legacy';
+      ALTER TABLE achievements ADD COLUMN classification_version TEXT NOT NULL DEFAULT 'legacy';
+      ALTER TABLE achievements ADD COLUMN classification_confidence REAL;
+      -- Existing records were already accepted by the hosted/local write path.
+      -- New records receive an explicit classifier decision in LocalStore.
+      ALTER TABLE achievements ADD COLUMN review_state TEXT NOT NULL DEFAULT 'approved'
+        CHECK (review_state IN ('approved', 'needs-review'));
+
+      CREATE INDEX IF NOT EXISTS idx_local_achievements_review
+        ON achievements(user_id, review_state, kind, occurred_on DESC, id DESC);
+    `,
+  },
 ] as const;
 
 export class LocalRuntimeError extends Error {

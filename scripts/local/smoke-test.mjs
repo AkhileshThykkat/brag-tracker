@@ -56,7 +56,7 @@ async function jsonRequest(path, options = {}) {
 try {
   start();
   const health = await waitForHealth();
-  assert(health.status === "ok" && health.database === "ok" && health.migrations === 3, "health check failed");
+  assert(health.status === "ok" && health.database === "ok" && health.migrations >= 4, "health check failed");
 
   const setup = await jsonRequest("/setup", {
     method: "POST",

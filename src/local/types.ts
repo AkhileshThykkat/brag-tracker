@@ -1,5 +1,6 @@
 export type Kind = "work" | "personal" | "diary";
 export type AchievementStatus = "shipped" | "in-progress" | "prototype";
+export type ReviewState = "approved" | "needs-review";
 
 export interface AchievementInput {
   title: string;
@@ -29,6 +30,10 @@ export interface Achievement extends AchievementInput {
   created_at: string;
   kind: Kind;
   sort_order: number;
+  classification_source?: string;
+  classification_version?: string;
+  classification_confidence?: number | null;
+  review_state?: ReviewState;
 }
 
 export interface LocalUser {
@@ -51,5 +56,6 @@ export interface ListFilters {
   project?: string;
   skill?: string;
   status?: AchievementStatus;
-  kind?: Kind | "non-work";
+  kind?: Kind | "non-work" | "all";
+  review_state?: ReviewState;
 }

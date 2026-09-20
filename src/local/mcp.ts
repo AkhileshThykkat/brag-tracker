@@ -127,6 +127,7 @@ function toolCall(store: LocalStore, userId: number, name: unknown, argumentsVal
         : store.listAchievements(userId, {
             project: typeof args.project === "string" ? args.project : undefined,
             skill: typeof args.skill === "string" ? args.skill : undefined,
+            review_state: "approved",
           });
       return textResult(format === "resume" ? createResumeExport(achievements) : createLinkedInExport(achievements));
     }

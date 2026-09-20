@@ -10,7 +10,14 @@
     "db:migrate:local": "wrangler d1 migrations apply brag_tracker --local",
     "db:migrate:remote": "wrangler d1 migrations apply brag_tracker --remote",
     "mcp:build": "esbuild src/mcp/server.ts --bundle --platform=node --format=esm --outfile=dist/mcp-server.mjs --packages=external",
-    "mcp:start": "node dist/mcp-server.mjs"
+    "mcp:start": "node dist/mcp-server.mjs",
+    "local": "node --experimental-strip-types src/local/index.ts",
+    "local:smoke": "node scripts/local/smoke-test.mjs",
+    "local:backup": "node --experimental-strip-types scripts/local/backup.mjs",
+    "local:import": "node --experimental-strip-types scripts/local/import.mjs",
+    "selfhost:validate": "node scripts/selfhost/validate-config.mjs",
+    "test:contract": "node --test tests/contract/fixtures.test.mjs",
+    "test:all": "pnpm exec tsc --noEmit && node --test tests/contract/fixtures.test.mjs tests/local-portability/portability.test.mjs tests/local-ui/views.test.mjs tests/worker-security/security.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.4",

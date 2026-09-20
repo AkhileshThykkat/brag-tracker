@@ -1,5 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import type { LocalDatabase } from "./database";
+// @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
+import { classifyAchievement } from "./classifier.ts";
 import type {
   Achievement,
   AchievementInput,
@@ -7,6 +9,7 @@ import type {
   Kind,
   ListFilters,
   LocalUser,
+  ReviewState,
 } from "./types.ts";
 
 const VALID_STATUSES = new Set<AchievementStatus>(["shipped", "in-progress", "prototype"]);
@@ -31,6 +34,10 @@ interface AchievementRow {
   created_at: string;
   sort_order: number;
   kind: Kind;
+  classification_source: string;
+  classification_version: string;
+  classification_confidence: number | null;
+  review_state: ReviewState;
 }
 
 interface UserRow {
@@ -95,6 +102,10 @@ function rowToAchievement(row: AchievementRow): Achievement {
     created_at: row.created_at,
     kind: row.kind,
     sort_order: row.sort_order,
+    classification_source: row.classification_source,
+    classification_version: row.classification_version,
+    classification_confidence: row.classification_confidence,
+    review_state: row.review_state,
   };
 }
 
@@ -207,7 +218,7 @@ export class LocalStore {
     const clauses = ["user_id = ?"];
     const params: (string | number)[] = [userId];
     if (filters.kind === "non-work") clauses.push("kind != 'work'");
-    else {
+    else if (filters.kind !== "all") {
       clauses.push("kind = ?");
       params.push(filters.kind ?? "work");
     }
@@ -223,6 +234,10 @@ export class LocalStore {
       clauses.push("status = ?");
       params.push(filters.status);
     }
+    if (filters.review_state) {
+      clauses.push("review_state = ?");
+      params.push(filters.review_state);
+    }
     return this.database
       .all<AchievementRow>(
         `SELECT * FROM achievements WHERE ${clauses.join(" AND ")} ORDER BY sort_order ASC, occurred_on DESC, id DESC`,
@@ -234,10 +249,16 @@ export class LocalStore {
   createAchievement(userId: number, input: AchievementInput, kind: Kind = "work"): Achievement {
     const validationError = validateAchievementInput(input, true);
     if (validationError) throw new Error(validationError);
+    const classification = classifyAchievement(input);
+    // A caller that explicitly creates a personal or diary record owns that
+    // kind. The normal work path may be quarantined when the heuristic is
+    // confident, while ambiguous content remains work until reviewed.
+    const resolvedKind = kind === "work" && classification.review_state === "approved" ? classification.kind : kind;
     const result = this.database.run(
       `INSERT INTO achievements
-        (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on, kind)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on, kind,
+         classification_source, classification_version, classification_confidence, review_state)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       userId,
       input.title.trim(),
       input.summary.trim(),
@@ -249,7 +270,11 @@ export class LocalStore {
       JSON.stringify(input.links ?? []),
       input.status ?? "shipped",
       input.occurred_on ?? new Date().toISOString().slice(0, 10),
-      kind,
+      resolvedKind,
+      classification.source,
+      classification.version,
+      classification.confidence,
+      classification.review_state,
     );
     return this.getAchievement(userId, Number(result.lastInsertRowid))!;
   }
@@ -257,10 +282,11 @@ export class LocalStore {
   updateAchievement(userId: number, id: number, patch: Partial<AchievementInput>): Achievement | null {
     const validationError = validateAchievementInput(patch, false);
     if (validationError) throw new Error(validationError);
-    if (!this.getAchievement(userId, id)) return null;
+    const existing = this.getAchievement(userId, id);
+    if (!existing) return null;
     const fields: string[] = [];
-    const values: (string | number)[] = [];
-    const set = (field: string, value: string | number) => {
+    const values: (string | number | null)[] = [];
+    const set = (field: string, value: string | number | null) => {
       fields.push(`${field} = ?`);
       values.push(value);
     };
@@ -274,7 +300,49 @@ export class LocalStore {
     if (patch.links !== undefined) set("links", JSON.stringify(patch.links));
     if (patch.status !== undefined) set("status", patch.status);
     if (patch.occurred_on !== undefined) set("occurred_on", patch.occurred_on);
+    const textEdited = ["title", "summary", "what_i_did", "impact", "complexity", "project"].some((field) => field in patch);
+    if (textEdited) {
+      const classification = classifyAchievement({
+        title: patch.title ?? existing.title,
+        summary: patch.summary ?? existing.summary,
+        what_i_did: patch.what_i_did ?? existing.what_i_did,
+        impact: patch.impact ?? existing.impact,
+        complexity: patch.complexity ?? existing.complexity,
+        project: patch.project ?? existing.project,
+      });
+      // Low-confidence edits do not silently move a record between work,
+      // personal, and diary. They retain their current kind and wait for review.
+      if (classification.review_state === "approved") set("kind", classification.kind);
+      set("classification_source", classification.source);
+      set("classification_version", classification.version);
+      set("classification_confidence", classification.confidence);
+      set("review_state", classification.review_state);
+    }
     if (fields.length === 0) return this.getAchievement(userId, id);
+    values.push(id, userId);
+    this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`, ...values);
+    return this.getAchievement(userId, id);
+  }
+
+  listReviewQueue(userId: number): Achievement[] {
+    return this.listAchievements(userId, { kind: "all", review_state: "needs-review" });
+  }
+
+  reviewAchievement(userId: number, id: number, reviewState: ReviewState, kind?: Kind): Achievement | null {
+    const existing = this.getAchievement(userId, id);
+    if (!existing) return null;
+    if (kind && kind !== "work" && kind !== "personal" && kind !== "diary") throw new Error("kind must be work, personal, or diary");
+    if (reviewState !== "approved" && reviewState !== "needs-review") throw new Error("review_state must be approved or needs-review");
+    const fields = ["review_state = ?"];
+    const values: (string | number)[] = [reviewState];
+    if (kind) {
+      fields.push("kind = ?");
+      values.push(kind);
+    }
+    if (reviewState === "approved") {
+      fields.push("classification_source = ?", "classification_version = ?", "classification_confidence = ?");
+      values.push("manual", "manual-v1", 1);
+    }
     values.push(id, userId);
     this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`, ...values);
     return this.getAchievement(userId, id);
@@ -300,7 +368,7 @@ export class LocalStore {
     const placeholders = ids.map(() => "?").join(",");
     return this.database
       .all<AchievementRow>(
-        `SELECT * FROM achievements WHERE user_id = ? AND kind = 'work' AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`,
+        `SELECT * FROM achievements WHERE user_id = ? AND kind = 'work' AND review_state = 'approved' AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`,
         userId,
         ...ids,
       )
@@ -310,6 +378,7 @@ export class LocalStore {
 
 export function createResumeExport(achievements: Achievement[]): string {
   return achievements
+    .filter((item) => item.kind === "work" && item.review_state !== "needs-review")
     .map((item) => {
       const suffix = item.impact ? ` — ${item.impact}` : "";
       return `- ${item.summary}${suffix}`;
@@ -319,6 +388,7 @@ export function createResumeExport(achievements: Achievement[]): string {
 
 export function createLinkedInExport(achievements: Achievement[]): string {
   return achievements
+    .filter((item) => item.kind === "work" && item.review_state !== "needs-review")
     .map((item) => {
       const skills = item.skills.length ? ` Skills: ${item.skills.join(", ")}.` : "";
       return `${item.title}\n\n${item.summary}${item.impact ? ` ${item.impact}` : ""}${skills}`;

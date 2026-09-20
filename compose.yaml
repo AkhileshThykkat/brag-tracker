@@ -1,0 +1,42 @@
+services:
+  bragger:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bragger-local:latest
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      PUBLIC_URL: http://127.0.0.1:${BRAGGER_PORT:-8787}
+      DATABASE_PATH: /data/bragger.sqlite
+      AUTH_MODE: local
+      SIGNUP_MODE: single-user
+      CLASSIFIER_PROVIDER: heuristic
+      MCP_OAUTH: "off"
+      NETWORK_MODE: offline
+    ports:
+      - "127.0.0.1:${BRAGGER_PORT:-8787}:8787"
+    volumes:
+      - bragger_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/health').then(async r => { if (!r.ok) process.exit(1); const body = await r.json(); if (body.status !== 'ok' || body.network !== 'offline') process.exit(1); }).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 6
+
+volumes:
+  bragger_data:

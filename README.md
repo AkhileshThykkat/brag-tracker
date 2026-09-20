@@ -170,3 +170,21 @@ supported here.
 ## Dashboard
 
 Sign in with Google. Filter by text/project, see your shipped/in-progress counts, and use **résumé bullets** / **LinkedIn post** to export ready-to-paste text. The **Account** page shows your email and lets you rotate your MCP API token.
+
+## Local-first runtime
+
+The repository now includes a single-owner local runtime backed by SQLite. It runs without Cloudflare, Google, Workers AI, remote fonts, or outbound network access:
+
+```bash
+pnpm local
+```
+
+Open `http://127.0.0.1:8787`, complete the one-time setup, and use the generated bearer token for the local MCP endpoint at `http://127.0.0.1:8787/mcp`. Local data is stored in `./data/bragger.sqlite` by default. Run `pnpm local:smoke` to verify setup, login, API, MCP, and restart persistence.
+
+The local runtime includes the same six MCP tool names, an accessible dashboard with system/light/dark themes, versioned backup/import tooling, and a self-host configuration guard. See [docs/local-runtime.md](docs/local-runtime.md), [docs/local-portability.md](docs/local-portability.md), [docs/self-hosting.md](docs/self-hosting.md), and [docs/docker.md](docs/docker.md) for the current capabilities and limits.
+
+Run the dependency-light contract and security checks with:
+
+```bash
+pnpm test:all
+```

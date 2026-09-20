@@ -7,7 +7,7 @@ import { openLocalDatabase, type LocalDatabase, LocalRuntimeError } from "./data
 import { dispatchMcp } from "./mcp.ts";
 // @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
 import { createLinkedInExport, createResumeExport, LocalStore, validateAchievementInput } from "./store.ts";
-import type { AchievementInput, AchievementStatus } from "./types";
+import type { AchievementInput, AchievementStatus, Kind, ReviewState } from "./types";
 // @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
 import { renderDashboard, renderLoginPage, renderSetupPage, renderTokenPage } from "./views.ts";
 
@@ -102,6 +102,14 @@ function parseAchievementInput(body: Record<string, unknown>): AchievementInput 
 
 function parseStatus(value: string | null): AchievementStatus | undefined {
   return value === "shipped" || value === "in-progress" || value === "prototype" ? value : undefined;
+}
+
+function parseKind(value: string | null): Kind | "non-work" | "all" | undefined {
+  return value === "work" || value === "personal" || value === "diary" || value === "non-work" || value === "all" ? value : undefined;
+}
+
+function parseReviewState(value: unknown): ReviewState | undefined {
+  return value === "approved" || value === "needs-review" ? value : undefined;
 }
 
 function prefersHtml(request: IncomingMessage): boolean {
@@ -366,10 +374,18 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
   if (pathname === "/api/achievements") {
     if (request.method === "GET") {
       const status = parseStatus(searchParams.get("status"));
+      const requestedKind = searchParams.get("kind");
+      const kind = requestedKind ? parseKind(requestedKind) : undefined;
+      if (requestedKind && !kind) return sendJson(response, { error: "kind must be work, personal, diary, non-work, or all" }, 400);
+      const requestedReviewState = searchParams.get("review_state");
+      const reviewState = requestedReviewState === "approved" || requestedReviewState === "needs-review" ? requestedReviewState : undefined;
+      if (requestedReviewState && !reviewState) return sendJson(response, { error: "review_state must be approved or needs-review" }, 400);
       const achievements = context.store.listAchievements(userId, {
         project: searchParams.get("project") ?? undefined,
         skill: searchParams.get("skill") ?? undefined,
         status,
+        kind,
+        review_state: reviewState,
       });
       return sendJson(response, { achievements });
     }
@@ -387,17 +403,44 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
     return methodNotAllowed(response, "GET, POST");
   }
 
+  if (pathname === "/api/review") {
+    if (request.method !== "GET") return methodNotAllowed(response, "GET");
+    return sendJson(response, { achievements: context.store.listReviewQueue(userId) });
+  }
+
   if (pathname === "/api/export") {
     if (request.method !== "GET") return methodNotAllowed(response, "GET");
     const format = searchParams.get("format") ?? "resume";
     if (format !== "resume" && format !== "linkedin") return sendJson(response, { error: "format must be resume or linkedin" }, 400);
-    const achievements = context.store.listAchievements(userId, { project: searchParams.get("project") ?? undefined, skill: searchParams.get("skill") ?? undefined });
+    const achievements = context.store.listAchievements(userId, {
+      project: searchParams.get("project") ?? undefined,
+      skill: searchParams.get("skill") ?? undefined,
+      review_state: "approved",
+    });
     return sendText(response, format === "resume" ? createResumeExport(achievements) : createLinkedInExport(achievements));
   }
 
   if (pathname === "/api/rearrange") {
     if (request.method !== "POST") return methodNotAllowed(response, "POST");
     return sendJson(response, { reordered: context.store.rearrangeAchievements(userId) });
+  }
+
+  const reviewMatch = pathname.match(/^\/api\/achievements\/(\d+)\/review$/);
+  if (reviewMatch) {
+    if (request.method !== "POST") return methodNotAllowed(response, "POST");
+    try {
+      const body = await requestBody(request);
+      const reviewState = parseReviewState(body.review_state);
+      const kind = body.kind === undefined ? undefined : parseKind(typeof body.kind === "string" ? body.kind : null);
+      if (!reviewState) return sendJson(response, { error: "review_state must be approved or needs-review" }, 400);
+      if (body.kind !== undefined && (!kind || kind === "non-work" || kind === "all")) {
+        return sendJson(response, { error: "kind must be work, personal, or diary" }, 400);
+      }
+      const achievement = context.store.reviewAchievement(userId, Number(reviewMatch[1]), reviewState, kind as Kind | undefined);
+      return achievement ? sendJson(response, achievement) : sendJson(response, { error: "not found" }, 404);
+    } catch (error) {
+      return sendJson(response, { error: error instanceof Error ? error.message : "invalid review request" }, 400);
+    }
   }
 
   const idMatch = pathname.match(/^\/api\/achievements\/(\d+)$/);
