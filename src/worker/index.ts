@@ -21,6 +21,7 @@ import {
 } from "./lib/achievements";
 import { logAchievement, reviseAchievement } from "./lib/achievements_service";
 import { exportAs } from "./lib/exporters";
+import { handleSyncRequest, handleSyncResolution } from "./lib/sync";
 import {
   accountPage,
   adminPage,
@@ -310,6 +311,13 @@ async function isAdmin(req: Request, env: Env): Promise<boolean> {
 
 async function handleApi(req: Request, env: Env, url: URL, userId: number): Promise<Response> {
   const { pathname, searchParams } = url;
+
+  // Hosted sync is an additive, opt-in contract. Nothing uploads automatically;
+  // clients must explicitly call these authenticated endpoints.
+  if (pathname === "/api/sync") return handleSyncRequest(req, env, userId, url);
+  if (pathname === "/api/sync/resolve" || /^\/api\/sync\/resolve\/(keep-local|keep-server)$/.test(pathname)) {
+    return handleSyncResolution(req, env, userId, url);
+  }
 
   // GET /api/export?format=resume|linkedin&project=&ids=1,2
   if (pathname === "/api/export" && req.method === "GET") {

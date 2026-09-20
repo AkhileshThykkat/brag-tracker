@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+      - name: Run all Node tests
+        run: node scripts/ci/run-node-tests.mjs
+
+      - name: Smoke test local runtime
+        run: pnpm run local:smoke
+
+      - name: Validate self-host configuration guard
+        run: node scripts/selfhost/test-validate-config.mjs
+
+      - name: Smoke test Docker packaging
+        run: node scripts/docker/smoke-test.mjs
+
+      - name: Verify Wrangler dry-run
+        run: node scripts/ci/run-wrangler-dry-run.mjs
+
+  release-verification:
+    name: Verify release before GHCR publish
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Check out released source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Verify published semver tag and GHCR boundary
+        env:
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_REF_NAME: ${{ github.event.release.tag_name }}
+        run: node scripts/ci/verify-release.mjs

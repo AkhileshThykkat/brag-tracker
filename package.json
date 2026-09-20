@@ -17,7 +17,7 @@
     "local:import": "node --experimental-strip-types scripts/local/import.mjs",
     "selfhost:validate": "node scripts/selfhost/validate-config.mjs",
     "test:contract": "node --test tests/contract/fixtures.test.mjs",
-    "test:all": "pnpm exec tsc --noEmit && node --test tests/core/*.test.mjs tests/contract/*.test.mjs tests/local-auth/*.test.mjs tests/local-classification/*.test.mjs tests/local-portability/*.test.mjs tests/local-sync/*.test.mjs tests/local-ui/*.test.mjs tests/worker-runtime/*.test.mjs tests/worker-security/*.test.mjs"
+    "test:all": "pnpm exec tsc --noEmit && node --test tests/adapters/*.test.mjs tests/ci/*.test.mjs tests/core/*.test.mjs tests/contract/*.test.mjs tests/local-auth/*.test.mjs tests/local-classification/*.test.mjs tests/local-portability/*.test.mjs tests/local-sync/*.test.mjs tests/local-ui/*.test.mjs tests/worker-runtime/*.test.mjs tests/worker-security/*.test.mjs tests/worker-sync/*.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.4",

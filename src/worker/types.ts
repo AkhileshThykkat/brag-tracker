@@ -46,6 +46,10 @@ export interface Achievement {
   occurred_on: string;
   created_at: string;
   kind: Kind;
+  // Additive hosted sync metadata. Existing API and MCP consumers can ignore it.
+  revision?: number;
+  updated_at?: string;
+  deleted_at?: string | null;
 }
 
 // Shape accepted from the MCP server on create/update.
