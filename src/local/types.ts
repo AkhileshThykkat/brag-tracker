@@ -34,6 +34,9 @@ export interface Achievement extends AchievementInput {
   classification_version?: string;
   classification_confidence?: number | null;
   review_state?: ReviewState;
+  revision?: number;
+  updated_at?: string;
+  deleted_at?: string | null;
 }
 
 export interface LocalUser {
@@ -64,4 +67,48 @@ export interface ListFilters {
   status?: AchievementStatus;
   kind?: Kind | "non-work" | "all";
   review_state?: ReviewState;
+}
+
+export type SyncMutationOperation = "create" | "update" | "delete";
+export type SyncChangeOperation = "upsert" | "delete";
+export type SyncMutationStatus = "applied" | "duplicate" | "conflict" | "rejected" | "would-apply";
+export type SyncResolutionStrategy = "keep-local" | "keep-server";
+
+export interface SyncMutation {
+  client_mutation_id: string;
+  operation: SyncMutationOperation;
+  achievement_id?: number;
+  data?: AchievementInput;
+  base_revision?: number;
+}
+
+export interface SyncChange {
+  operation: SyncChangeOperation;
+  achievement_id: number;
+  revision: number;
+  updated_at: string;
+  deleted_at: string | null;
+  achievement: Achievement | null;
+}
+
+export interface SyncMutationResult {
+  client_mutation_id: string;
+  operation: SyncMutationOperation;
+  status: SyncMutationStatus;
+  achievement_id?: number;
+  revision?: number;
+  reason?: string;
+  change?: SyncChange | null;
+  server_change?: SyncChange | null;
+}
+
+export interface SyncPage {
+  cursor: number;
+  has_more: boolean;
+  changes: SyncChange[];
+}
+
+export interface SyncResponse extends SyncPage {
+  dry_run: boolean;
+  results: SyncMutationResult[];
 }

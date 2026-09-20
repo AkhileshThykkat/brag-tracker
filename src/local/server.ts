@@ -7,6 +7,8 @@ import { openLocalDatabase, type LocalDatabase, LocalRuntimeError } from "./data
 import { dispatchMcp } from "./mcp.ts";
 // @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
 import { createLinkedInExport, createResumeExport, LocalStore, validateAchievementInput } from "./store.ts";
+// @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
+import { LocalSyncError, parseSyncRequest, resolveSyncConflict, sync } from "./sync.ts";
 import type { AchievementInput, AchievementStatus, Kind, ReviewState } from "./types";
 // @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
 import { renderDashboard, renderLoginPage, renderSetupPage, renderTokenPage } from "./views.ts";
@@ -399,6 +401,34 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
       revoked_sessions: rotated.revokedSessions,
       warning: "The API token is shown once. Store it securely. The previous token and browser sessions are revoked immediately.",
     });
+  }
+
+  if (pathname === "/api/sync") {
+    if (request.method !== "GET" && request.method !== "POST") return methodNotAllowed(response, "GET, POST");
+    try {
+      const body = request.method === "POST" ? await requestBody(request) : {
+        cursor: Number(searchParams.get("cursor") ?? "0"),
+        limit: Number(searchParams.get("limit") ?? "100"),
+      };
+      const parsed = parseSyncRequest(body);
+      return sendJson(response, sync(context.database, context.store, userId, parsed));
+    } catch (error) {
+      const status = error instanceof LocalSyncError ? error.status : 400;
+      return sendJson(response, { error: error instanceof Error ? error.message : "invalid sync request" }, status);
+    }
+  }
+
+  const syncResolutionPath = pathname.match(/^\/api\/sync\/resolve(?:\/(keep-local|keep-server))?$/);
+  if (syncResolutionPath) {
+    if (request.method !== "POST") return methodNotAllowed(response, "POST");
+    try {
+      const body = await requestBody(request);
+      if (syncResolutionPath[1] && body.strategy === undefined) body.strategy = syncResolutionPath[1];
+      return sendJson(response, resolveSyncConflict(context.database, context.store, userId, body));
+    } catch (error) {
+      const status = error instanceof LocalSyncError ? error.status : 400;
+      return sendJson(response, { error: error instanceof Error ? error.message : "invalid sync resolution" }, status);
+    }
   }
 
   if (pathname === "/api/achievements") {

@@ -8,6 +8,7 @@ import { runtimeConfig } from "./runtime";
 // Two tiers, so it's strong in prod and still works offline:
 //   1. Workers AI (env.AI) — the real classifier when the binding is present.
 //   2. Deterministic keyword heuristic — fallback for local dev / if AI is unbound or errors.
+// A third explicit mode, `none`, skips classification and treats the entry as work.
 // The hard guarantee (non-work never reaches an export) comes from quarantine downstream,
 // not from either classifier being perfect.
 
@@ -45,7 +46,13 @@ function heuristicKind(text: string): Kind {
 
 async function aiKind(env: Env, text: string): Promise<Kind | null> {
   const config = runtimeConfig(env);
-  if (!env.AI || config.classifierProvider === "heuristic" || config.networkMode === "offline") return null;
+  if (
+    !env.AI ||
+    config.classifierProvider !== "workers-ai" ||
+    config.networkMode !== "online"
+  ) {
+    return null;
+  }
   try {
     const res = (await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
       messages: [
@@ -91,6 +98,8 @@ function messageFor(kind: Kind, e: EntryText): string {
 }
 
 export async function classifyEntry(env: Env, e: EntryText): Promise<Classification> {
+  const config = runtimeConfig(env);
+  if (config.classifierProvider === "none") return { kind: "work", message: "" };
   const text = corpus(e);
   const kind = (await aiKind(env, text)) ?? heuristicKind(text);
   return { kind, message: messageFor(kind, e) };

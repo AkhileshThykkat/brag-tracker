@@ -114,6 +114,7 @@ export interface LocalDatabase {
 class LocalDatabaseImpl implements LocalDatabase {
   public readonly db: DatabaseSync;
   public readonly migrationVersion: number;
+  private transactionDepth = 0;
 
   constructor(db: DatabaseSync, migrationVersion: number) {
     this.db = db;
@@ -141,13 +142,24 @@ class LocalDatabaseImpl implements LocalDatabase {
   }
 
   transaction<T>(callback: () => T): T {
-    this.db.exec("BEGIN IMMEDIATE");
+    const isOuterTransaction = this.transactionDepth === 0;
+    const savepoint = `local_sync_savepoint_${this.transactionDepth + 1}`;
+    if (isOuterTransaction) this.db.exec("BEGIN IMMEDIATE");
+    else this.db.exec(`SAVEPOINT ${savepoint}`);
+    this.transactionDepth += 1;
     try {
       const result = callback();
-      this.db.exec("COMMIT");
+      this.transactionDepth -= 1;
+      if (isOuterTransaction) this.db.exec("COMMIT");
+      else this.db.exec(`RELEASE SAVEPOINT ${savepoint}`);
       return result;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      this.transactionDepth -= 1;
+      if (isOuterTransaction) this.db.exec("ROLLBACK");
+      else {
+        this.db.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+        this.db.exec(`RELEASE SAVEPOINT ${savepoint}`);
+      }
       throw error;
     }
   }
@@ -156,6 +168,44 @@ class LocalDatabaseImpl implements LocalDatabase {
     this.db.prepare("SELECT 1 AS ok").get();
     return { database: "ok", migrations: this.migrationVersion };
   }
+}
+
+function ensureColumn(db: DatabaseSync, table: string, column: string, definition: string): void {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!columns.some((item) => item.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
+/**
+ * Sync metadata is kept as an additive compatibility layer. It is applied
+ * after the original four local migrations so existing callers keep seeing
+ * migration version 4 while older databases gain the sync contract safely.
+ */
+export function ensureLocalSyncSchema(database: LocalDatabase): void {
+  ensureColumn(database.db, "users", "sync_revision", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(database.db, "achievements", "revision", "INTEGER NOT NULL DEFAULT 1");
+  ensureColumn(database.db, "achievements", "updated_at", "TEXT");
+  ensureColumn(database.db, "achievements", "deleted_at", "TEXT");
+  database.db.exec(`
+    UPDATE achievements SET updated_at = COALESCE(updated_at, created_at);
+    UPDATE users SET sync_revision = MAX(
+      sync_revision,
+      COALESCE((SELECT MAX(revision) FROM achievements WHERE achievements.user_id = users.id), 0)
+    );
+    CREATE INDEX IF NOT EXISTS idx_local_achievements_sync
+      ON achievements(user_id, revision, id);
+    CREATE INDEX IF NOT EXISTS idx_local_achievements_active
+      ON achievements(user_id, deleted_at, revision);
+    CREATE TABLE IF NOT EXISTS local_sync_receipts (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      client_mutation_id TEXT NOT NULL,
+      request_hash TEXT NOT NULL,
+      result_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, client_mutation_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_local_sync_receipts_created
+      ON local_sync_receipts(user_id, created_at);
+  `);
 }
 
 export async function openLocalDatabase(databasePath: string): Promise<LocalDatabase> {
@@ -200,7 +250,9 @@ export async function openLocalDatabase(databasePath: string): Promise<LocalData
         throw new LocalRuntimeError(`Local migration ${migration.version} (${migration.name}) failed`, { cause: error });
       }
     }
-    return new LocalDatabaseImpl(db, version);
+    const database = new LocalDatabaseImpl(db, version);
+    ensureLocalSyncSchema(database);
+    return database;
   } catch (error) {
     if (db.isOpen) db.close();
     if (error instanceof LocalRuntimeError) throw error;

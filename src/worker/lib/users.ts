@@ -1,4 +1,5 @@
 import type { Env, User } from "../types";
+import { signupModeAllowsEmail } from "./runtime";
 
 const PBKDF2_ITERATIONS = 100_000;
 
@@ -144,12 +145,16 @@ export async function ensureUser(
   env: Env,
   email: string,
   name: string,
-): Promise<{ id: number; blocked: boolean }> {
+): Promise<{ id: number; blocked: boolean } | null> {
   const norm = email.trim().toLowerCase();
   const existing = await env.DB.prepare("SELECT id, blocked FROM users WHERE email = ?")
     .bind(norm)
     .first<{ id: number; blocked: number }>();
   if (existing) return { id: existing.id, blocked: Boolean(existing.blocked) };
+
+  // Signup mode only controls creation. Existing users remain able to sign in so an
+  // operator can tighten the policy without locking out already provisioned tenants.
+  if (!signupModeAllowsEmail(env, norm)) return null;
 
   const apiToken = generateApiToken();
   const tokenHash = await hashApiToken(apiToken);
@@ -159,4 +164,14 @@ export async function ensureUser(
     .bind(name.trim(), norm, tokenHash)
     .first<{ id: number }>();
   return { id: row!.id, blocked: false };
+}
+
+// Google OAuth checks this before minting a session, so rejected first-time signups do
+// not receive a valid dashboard cookie. Existing users are always allowed to sign in.
+export async function isGoogleSignupAllowed(env: Env, email: string): Promise<boolean> {
+  const norm = email.trim().toLowerCase();
+  const existing = await env.DB.prepare("SELECT id FROM users WHERE email = ?")
+    .bind(norm)
+    .first<{ id: number }>();
+  return Boolean(existing) || signupModeAllowsEmail(env, norm);
 }

@@ -11,6 +11,8 @@ import type {
   LocalUser,
   LocalTokenRotation,
   ReviewState,
+  SyncChange,
+  SyncPage,
 } from "./types.ts";
 
 const VALID_STATUSES = new Set<AchievementStatus>(["shipped", "in-progress", "prototype"]);
@@ -19,7 +21,7 @@ const MAX_TEXT = 20_000;
 const MAX_SKILLS = 40;
 const MAX_LINKS = 20;
 
-interface AchievementRow {
+export interface AchievementRow {
   id: number;
   user_id: number;
   title: string;
@@ -39,6 +41,9 @@ interface AchievementRow {
   classification_version: string;
   classification_confidence: number | null;
   review_state: ReviewState;
+  revision: number;
+  updated_at: string;
+  deleted_at: string | null;
 }
 
 interface UserRow {
@@ -87,7 +92,7 @@ function parseJson<T>(raw: string, fallback: T): T {
   }
 }
 
-function rowToAchievement(row: AchievementRow): Achievement {
+export function rowToAchievement(row: AchievementRow): Achievement {
   return {
     id: row.id,
     title: row.title,
@@ -107,6 +112,20 @@ function rowToAchievement(row: AchievementRow): Achievement {
     classification_version: row.classification_version,
     classification_confidence: row.classification_confidence,
     review_state: row.review_state,
+    revision: row.revision,
+    updated_at: row.updated_at,
+    deleted_at: row.deleted_at,
+  };
+}
+
+export function rowToSyncChange(row: AchievementRow): SyncChange {
+  return {
+    operation: row.deleted_at ? "delete" : "upsert",
+    achievement_id: row.id,
+    revision: row.revision,
+    updated_at: row.updated_at,
+    deleted_at: row.deleted_at,
+    achievement: row.deleted_at ? null : rowToAchievement(row),
   };
 }
 
@@ -244,12 +263,45 @@ export class LocalStore {
   }
 
   getAchievement(userId: number, id: number): Achievement | null {
-    const row = this.database.get<AchievementRow>("SELECT * FROM achievements WHERE user_id = ? AND id = ?", userId, id);
+    const row = this.database.get<AchievementRow>("SELECT * FROM achievements WHERE user_id = ? AND id = ? AND deleted_at IS NULL", userId, id);
     return row ? rowToAchievement(row) : null;
   }
 
+  getSyncRow(userId: number, id: number): AchievementRow | null {
+    return this.database.get<AchievementRow>("SELECT * FROM achievements WHERE user_id = ? AND id = ?", userId, id) ?? null;
+  }
+
+  getSyncChange(userId: number, id: number): SyncChange | null {
+    const row = this.getSyncRow(userId, id);
+    return row ? rowToSyncChange(row) : null;
+  }
+
+  listSyncChanges(userId: number, cursor: number, limit: number): SyncPage {
+    const rows = this.database.all<AchievementRow>(
+      "SELECT * FROM achievements WHERE user_id = ? AND revision > ? ORDER BY revision ASC, id ASC LIMIT ?",
+      userId,
+      cursor,
+      limit,
+    );
+    const currentRevision = this.database.get<{ sync_revision: number }>("SELECT sync_revision FROM users WHERE id = ?", userId)?.sync_revision ?? cursor;
+    const changes = rows.map(rowToSyncChange);
+    const nextCursor = changes.length ? changes[changes.length - 1].revision : cursor;
+    return { cursor: nextCursor, has_more: nextCursor < currentRevision, changes };
+  }
+
+  private nextRevision(userId: number): number {
+    this.database.run("UPDATE users SET sync_revision = sync_revision + 1 WHERE id = ?", userId);
+    const row = this.database.get<{ sync_revision: number }>("SELECT sync_revision FROM users WHERE id = ?", userId);
+    if (!row) throw new Error("user not found");
+    return row.sync_revision;
+  }
+
+  private syncTimestamp(): string {
+    return new Date().toISOString();
+  }
+
   listAchievements(userId: number, filters: ListFilters = {}): Achievement[] {
-    const clauses = ["user_id = ?"];
+    const clauses = ["user_id = ?", "deleted_at IS NULL"];
     const params: (string | number)[] = [userId];
     if (filters.kind === "non-work") clauses.push("kind != 'work'");
     else if (filters.kind !== "all") {
@@ -288,29 +340,35 @@ export class LocalStore {
     // kind. The normal work path may be quarantined when the heuristic is
     // confident, while ambiguous content remains work until reviewed.
     const resolvedKind = kind === "work" && classification.review_state === "approved" ? classification.kind : kind;
-    const result = this.database.run(
-      `INSERT INTO achievements
-        (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on, kind,
-         classification_source, classification_version, classification_confidence, review_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      userId,
-      input.title.trim(),
-      input.summary.trim(),
-      input.what_i_did?.trim() ?? "",
-      input.impact?.trim() ?? "",
-      JSON.stringify(input.skills ?? []),
-      input.complexity?.trim() ?? "",
-      input.project?.trim() ?? "",
-      JSON.stringify(input.links ?? []),
-      input.status ?? "shipped",
-      input.occurred_on ?? new Date().toISOString().slice(0, 10),
-      resolvedKind,
-      classification.source,
-      classification.version,
-      classification.confidence,
-      classification.review_state,
-    );
-    return this.getAchievement(userId, Number(result.lastInsertRowid))!;
+    return this.database.transaction(() => {
+      const revision = this.nextRevision(userId);
+      const updatedAt = this.syncTimestamp();
+      const result = this.database.run(
+        `INSERT INTO achievements
+          (user_id, title, summary, what_i_did, impact, skills, complexity, project, links, status, occurred_on, kind,
+           classification_source, classification_version, classification_confidence, review_state, revision, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        userId,
+        input.title.trim(),
+        input.summary.trim(),
+        input.what_i_did?.trim() ?? "",
+        input.impact?.trim() ?? "",
+        JSON.stringify(input.skills ?? []),
+        input.complexity?.trim() ?? "",
+        input.project?.trim() ?? "",
+        JSON.stringify(input.links ?? []),
+        input.status ?? "shipped",
+        input.occurred_on ?? new Date().toISOString().slice(0, 10),
+        resolvedKind,
+        classification.source,
+        classification.version,
+        classification.confidence,
+        classification.review_state,
+        revision,
+        updatedAt,
+      );
+      return this.getAchievement(userId, Number(result.lastInsertRowid))!;
+    });
   }
 
   updateAchievement(userId: number, id: number, patch: Partial<AchievementInput>): Achievement | null {
@@ -353,9 +411,13 @@ export class LocalStore {
       set("review_state", classification.review_state);
     }
     if (fields.length === 0) return this.getAchievement(userId, id);
-    values.push(id, userId);
-    this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`, ...values);
-    return this.getAchievement(userId, id);
+    return this.database.transaction(() => {
+      const revision = this.nextRevision(userId);
+      fields.push("revision = ?", "updated_at = ?");
+      values.push(revision, this.syncTimestamp(), id, userId);
+      this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, ...values);
+      return this.getAchievement(userId, id);
+    });
   }
 
   listReviewQueue(userId: number): Achievement[] {
@@ -377,13 +439,29 @@ export class LocalStore {
       fields.push("classification_source = ?", "classification_version = ?", "classification_confidence = ?");
       values.push("manual", "manual-v1", 1);
     }
-    values.push(id, userId);
-    this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ?`, ...values);
-    return this.getAchievement(userId, id);
+    return this.database.transaction(() => {
+      fields.push("revision = ?", "updated_at = ?");
+      values.push(this.nextRevision(userId), this.syncTimestamp(), id, userId);
+      this.database.run(`UPDATE achievements SET ${fields.join(", ")} WHERE id = ? AND user_id = ? AND deleted_at IS NULL`, ...values);
+      return this.getAchievement(userId, id);
+    });
   }
 
   deleteAchievement(userId: number, id: number): boolean {
-    return this.database.run("DELETE FROM achievements WHERE id = ? AND user_id = ?", id, userId).changes > 0;
+    const existing = this.getAchievement(userId, id);
+    if (!existing) return false;
+    return this.database.transaction(() => {
+      const revision = this.nextRevision(userId);
+      const updatedAt = this.syncTimestamp();
+      return this.database.run(
+        "UPDATE achievements SET deleted_at = ?, revision = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+        updatedAt,
+        revision,
+        updatedAt,
+        id,
+        userId,
+      ).changes > 0;
+    });
   }
 
   rearrangeAchievements(userId: number): number {
@@ -392,7 +470,17 @@ export class LocalStore {
       userId,
     );
     return this.database.transaction(() => {
-      rows.forEach((row, index) => this.database.run("UPDATE achievements SET sort_order = ? WHERE id = ? AND user_id = ?", index + 1, row.id, userId));
+      rows.forEach((row, index) => {
+        const revision = this.nextRevision(userId);
+        this.database.run(
+          "UPDATE achievements SET sort_order = ?, revision = ?, updated_at = ? WHERE id = ? AND user_id = ? AND deleted_at IS NULL",
+          index + 1,
+          revision,
+          this.syncTimestamp(),
+          row.id,
+          userId,
+        );
+      });
       return rows.length;
     });
   }
@@ -402,7 +490,7 @@ export class LocalStore {
     const placeholders = ids.map(() => "?").join(",");
     return this.database
       .all<AchievementRow>(
-        `SELECT * FROM achievements WHERE user_id = ? AND kind = 'work' AND review_state = 'approved' AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`,
+        `SELECT * FROM achievements WHERE user_id = ? AND deleted_at IS NULL AND kind = 'work' AND review_state = 'approved' AND id IN (${placeholders}) ORDER BY occurred_on DESC, id DESC`,
         userId,
         ...ids,
       )

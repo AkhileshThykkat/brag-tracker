@@ -100,7 +100,9 @@ async function authorizeGet(req: Request, env: Env): Promise<Response> {
   const who = await browserIdentity(req, env);
   if (!who) return startGoogleLogin(env, url.pathname + url.search);
 
-  const { blocked } = await ensureUser(env, who.email, who.name);
+  const user = await ensureUser(env, who.email, who.name);
+  if (!user) return errorPage("This Google account is not allowed to sign up for this Bragger instance.");
+  const { blocked } = user;
   if (blocked) return errorPage("This account has been blocked.");
 
   return html(consentPage(client, r, who.email));
@@ -122,7 +124,9 @@ async function authorizePost(req: Request, env: Env): Promise<Response> {
   // Re-establish identity from the session (the approve button doesn't carry it).
   const who = await browserIdentity(req, env);
   if (!who) return errorPage("Your login expired. Start the connection again.");
-  const { id: userId, blocked } = await ensureUser(env, who.email, who.name);
+  const user = await ensureUser(env, who.email, who.name);
+  if (!user) return errorPage("This Google account is not allowed to sign up for this Bragger instance.");
+  const { id: userId, blocked } = user;
   if (blocked) return errorPage("This account has been blocked.");
 
   if (params.get("decision") !== "approve") {

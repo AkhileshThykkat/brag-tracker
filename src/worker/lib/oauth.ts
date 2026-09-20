@@ -3,6 +3,7 @@ import type { Env } from "../types";
 import { secureHeaders } from "./http";
 import { runtimeConfig } from "./runtime";
 import { createSessionToken, readCookie, sessionCookie } from "./session";
+import { isGoogleSignupAllowed } from "./users";
 
 // In-worker Google OAuth (authorization-code + PKCE), mirroring PersonalBlog-CMS. No
 // Cloudflare Access / Zero Trust involved: this Worker runs the whole flow and mints its
@@ -94,6 +95,14 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
   if (!claims.email || claims.email_verified !== true) {
     h.set("content-type", "text/plain; charset=utf-8");
     return new Response("Google account email is not verified.", { status: 403, headers: secureHeaders(h) });
+  }
+
+  if (!(await isGoogleSignupAllowed(env, claims.email))) {
+    h.set("content-type", "text/plain; charset=utf-8");
+    return new Response("This Google account is not allowed to sign up for this Bragger instance.", {
+      status: 403,
+      headers: secureHeaders(h),
+    });
   }
 
   const token = await createSessionToken(

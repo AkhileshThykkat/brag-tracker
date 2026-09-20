@@ -15,9 +15,10 @@ export interface Env {
   JWT_SECRET: string; // HS256 key for signing the dashboard session cookie
   SITE_URL?: string; // defaults to https://bragger.online, the OAuth redirect base
   SIGNUP_MODE?: string; // defaults to open for the hosted deployment
+  ALLOWLIST_EMAILS?: string; // comma-separated Google emails for allowlist signup
   MCP_OAUTH?: string; // defaults to on; static bearer MCP remains available when off
-  CLASSIFIER_PROVIDER?: string; // defaults to workers-ai, with heuristic fallback
-  NETWORK_MODE?: string; // defaults to online; reserved for explicit runtime policy
+  CLASSIFIER_PROVIDER?: string; // defaults to workers-ai; heuristic/none avoid Workers AI
+  NETWORK_MODE?: string; // online, offline, or restricted; invalid values fail closed
   // LOCAL DEV ONLY: stand-in identity so the dashboard is reachable under `wrangler dev`
   // without a real Google round-trip. Ignored once GOOGLE_CLIENT_ID is set.
   DEV_EMAIL?: string;

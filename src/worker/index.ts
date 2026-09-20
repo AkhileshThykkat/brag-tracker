@@ -1,7 +1,7 @@
 import type { AchievementInput, Env } from "./types";
 import { CORS, html, json, preflight, redirect, text } from "./lib/http";
 import { INPUT_LIMITS, hasAcceptableLength, readJsonBody } from "./lib/limits";
-import { runtimeConfig, siteOrigin } from "./lib/runtime";
+import { runtimeConfig, runtimeMarkers, siteOrigin } from "./lib/runtime";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
 import { handleGoogleCallback, startGoogleLogin } from "./lib/oauth";
 import { authorizationServerMetadata, protectedResourceMetadata } from "./lib/mcp_auth/metadata";
@@ -44,12 +44,32 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
-    const config = runtimeConfig(env);
+    let config;
+    try {
+      config = runtimeConfig(env);
+    } catch {
+      // Never silently turn a malformed self-host setting into the hosted defaults.
+      // Health reports fixed markers only; no raw environment value crosses the boundary.
+      if (pathname === "/health") {
+        return json(
+          { status: "degraded", service: "brag-tracker", database: "unknown", modes: runtimeMarkers(env) },
+          503,
+          { ...CORS, ...NO_STORE },
+        );
+      }
+      return isMachinePath(pathname)
+        ? json({ error: "invalid runtime configuration" }, 503, NO_STORE)
+        : html(serverErrorPage(), 503, NO_STORE);
+    }
 
     try {
       // CORS preflight for every machine-facing endpoint (MCP + OAuth + discovery).
       // Browser-origin clients send this before the real request; answer it up front.
-      if (req.method === "OPTIONS" && (pathname === "/mcp" || pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/"))) {
+      if (
+        req.method === "OPTIONS" &&
+        (pathname === "/mcp" ||
+          (config.mcpOAuth === "on" && (pathname.startsWith("/oauth/") || pathname.startsWith("/.well-known/"))))
+      ) {
         return preflight();
       }
 
@@ -73,15 +93,43 @@ export default {
         if (req.method !== "GET") return json({ error: "method not allowed" }, 405, NO_STORE);
         try {
           await env.DB.prepare("SELECT 1 AS ok").first();
-          return json({ status: "ok", service: "brag-tracker", database: "ok" }, 200, {
+          return json(
+            {
+              status: "ok",
+              service: "brag-tracker",
+              database: "ok",
+              modes: {
+                signup: config.signupMode,
+                mcpOAuth: config.mcpOAuth,
+                classifier: config.classifierProvider,
+                network: config.networkMode,
+              },
+            },
+            200,
+            {
             ...CORS,
             ...NO_STORE,
-          });
+            },
+          );
         } catch {
-          return json({ status: "degraded", service: "brag-tracker", database: "unavailable" }, 503, {
+          return json(
+            {
+              status: "degraded",
+              service: "brag-tracker",
+              database: "unavailable",
+              modes: {
+                signup: config.signupMode,
+                mcpOAuth: config.mcpOAuth,
+                classifier: config.classifierProvider,
+                network: config.networkMode,
+              },
+            },
+            503,
+            {
             ...CORS,
             ...NO_STORE,
-          });
+            },
+          );
         }
       }
 

@@ -76,3 +76,36 @@ test("dashboard exposes the review queue and keeps exports behind approval", () 
   assert.match(html, /href="\/api\/export\?format=linkedin"/);
   assert.match(html, /approved work entries only/);
 });
+
+test("dashboard exposes the browser local-first sync layer", () => {
+  const html = renderDashboard({
+    achievements: [achievement],
+    allAchievements: [achievement],
+    filters: {},
+    projects: [],
+    skills: [],
+  });
+
+  assert.match(html, /data-sync-status/);
+  assert.match(html, /data-sync-label>Synced/);
+  assert.match(html, /data-sync-detail/);
+  assert.match(html, /data-sync-list/);
+  assert.match(html, /data-draft-key="new-achievement"/);
+  assert.match(html, /data-draft-key="achievement-7"/);
+  assert.match(html, /indexedDB/);
+  assert.match(html, /bragger-local-first/);
+  assert.match(html, /client_mutation_id/);
+  assert.match(html, /base_revision/);
+  assert.match(html, /fetch\("\/api\/sync"/);
+  assert.match(html, /credentials: "same-origin"/);
+  assert.match(html, /addEventListener\("offline"/);
+  assert.match(html, /addEventListener\("online"/);
+  assert.match(html, /data-sync-retry/);
+  assert.match(html, /data-sync-discard/);
+  assert.match(html, /Pending changes/);
+  assert.match(html, /Conflict needs review/);
+
+  const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]).find((value) => value.includes("indexedDB"));
+  assert.ok(script, "the local-first browser script should be rendered");
+  assert.doesNotThrow(() => new Function(script));
+});

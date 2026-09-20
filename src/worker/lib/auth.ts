@@ -69,7 +69,9 @@ export async function identify(req: Request, env: Env): Promise<Identity | null>
   if (email) {
     const isAdmin = email === (env.ADMIN_EMAIL ?? "").trim().toLowerCase();
     const name = isAdmin ? "Admin" : email.split("@")[0];
-    const { id, blocked } = await ensureUser(env, email, name);
+    const user = await ensureUser(env, email, name);
+    if (!user) return null;
+    const { id, blocked } = user;
     // The admin can never be blocked out of their own app.
     return { userId: id, email, isAdmin, blocked: isAdmin ? false : blocked };
   }
