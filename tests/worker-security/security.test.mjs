@@ -39,3 +39,12 @@ test("shared response headers include the browser and machine baseline", () => {
   assert.equal(headers.get("x-frame-options"), "DENY");
   assert.equal(headers.get("content-security-policy")?.includes("frame-ancestors 'none'"), true);
 });
+
+test("shared response headers preserve multiple cookies", () => {
+  const input = new Headers();
+  input.append("set-cookie", "bt_oauth_state=state; Path=/");
+  input.append("set-cookie", "bt_oauth_verifier=verifier; Path=/");
+  const output = secureHeaders(input);
+  const cookies = typeof output.getSetCookie === "function" ? output.getSetCookie() : [];
+  assert.deepEqual(cookies, ["bt_oauth_state=state; Path=/", "bt_oauth_verifier=verifier; Path=/"]);
+});

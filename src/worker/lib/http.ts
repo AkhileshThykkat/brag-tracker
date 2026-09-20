@@ -15,7 +15,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 export function secureHeaders(headers: HeadersInit = {}): Headers {
   const result = new Headers(SECURITY_HEADERS);
-  new Headers(headers).forEach((value, key) => result.set(key, value));
+  const source = new Headers(headers);
+  const getSetCookie = (source as Headers & { getSetCookie?: () => string[] }).getSetCookie;
+  const cookies = getSetCookie?.call(source) ?? [];
+  source.forEach((value, key) => {
+    if (key !== "set-cookie") result.set(key, value);
+  });
+  for (const cookie of cookies) result.append("set-cookie", cookie);
   return result;
 }
 
