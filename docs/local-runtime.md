@@ -57,13 +57,16 @@ The local API currently provides:
 - `GET /health`
 - `GET /setup` and one-time `POST /setup`
 - `POST /login` and `POST /logout`
+- `POST /api/auth/token/rotate`
 - `GET|POST /api/achievements`
 - `GET|PATCH|DELETE /api/achievements/:id`
+- `GET /api/review` and `POST /api/achievements/:id/review`
+- `GET|POST /api/sync` with cursor-based mutations, receipts, and conflict resolution
 - `POST /api/rearrange`
 - `GET /api/export?format=resume|linkedin`
 - `POST /mcp`
 
-The local MCP endpoint preserves the six hosted tool names: `log_achievement`, `list_achievements`, `update_achievement`, `delete_achievement`, `rearrange_achievements`, and `export_achievements`. It supports JSON-RPC `initialize`, `ping`, `tools/list`, `tools/call`, notifications, malformed-input errors, and batches. The bearer token is hashed at rest and shown only during setup; token rotation and revocation endpoints are still a documented gap. MCP OAuth is deliberately disabled in this first local slice.
+The local MCP endpoint preserves the six hosted tool names: `log_achievement`, `list_achievements`, `update_achievement`, `delete_achievement`, `rearrange_achievements`, and `export_achievements`. It supports JSON-RPC `initialize`, `ping`, `tools/list`, `tools/call`, notifications, malformed-input errors, and batches. The bearer token is hashed at rest, shown only during setup or explicit rotation, and the previous token is revoked immediately. MCP OAuth is deliberately disabled in local mode.
 
 Example MCP probe:
 
@@ -84,13 +87,12 @@ It uses a temporary database and verifies health, setup, API creation/listing, M
 
 ## Current gaps
 
-This is the local runtime foundation, not the complete local-first product described in `PHASE_PLAN.md`:
+The local runtime is usable for a single owner and works offline. The remaining roadmap items are deliberately separate from that standalone path:
 
-- There is no local browser dashboard yet; `/` is a small status page and the JSON API is the current interface.
-- The heuristic classifier is a configuration value only. Entries are currently treated as professional `work` records, with no automatic suggestions or review queue.
-- Import/export envelopes, backup/restore commands, Docker packaging, and a self-host reverse-proxy profile are not implemented.
-- Browser IndexedDB caching, offline mutation queues, hosted account linking, and synchronization are intentionally absent.
-- The local runtime has no Google/MCP OAuth, multi-user mode, token rotation/revocation endpoint, rate limiting, CSRF protection, audit log, cursor pagination, or idempotency receipts yet.
-- The local adapter is currently self-contained; the shared `src/core`, `src/ports`, and Cloudflare adapter extraction remains a later phase.
+- Hosted account linking and remote synchronization are not enabled; local data is never uploaded automatically.
+- Google OAuth and MCP OAuth are not used locally; the local password/session and bearer-token model is intentional.
+- Tombstone compaction, audit events, rate limiting, cursor pagination, and a full operator diagnostics bundle remain follow-up work.
+- The shared `src/core` and `src/ports` contracts exist, but the Worker and local adapters have not been fully migrated onto them.
+- A reverse-proxy/TLS profile must be supplied by the operator when exposing a local instance beyond loopback.
 
-The hosted Worker remains unchanged by this slice. Local data is durable in the configured SQLite file and can be inspected or backed up by the operator, but automated backup is not provided yet.
+Local data is durable in the configured SQLite file and can be exported, imported, or backed up by the operator. The hosted Worker remains a separate deployment with its own D1 database and OAuth configuration; its self-host runtime modes are validated independently.
