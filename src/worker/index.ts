@@ -64,6 +64,24 @@ export default {
       if (pathname === "/oauth/authorize") return handleAuthorize(req, env);
       if (pathname === "/oauth/token") return handleToken(req, env);
 
+      // Public liveness/readiness probe. Keep the payload small and free of deployment,
+      // identity, and secret details so it is safe for uptime checks and local smoke tests.
+      if (pathname === "/health") {
+        if (req.method !== "GET") return json({ error: "method not allowed" }, 405, NO_STORE);
+        try {
+          await env.DB.prepare("SELECT 1 AS ok").first();
+          return json({ status: "ok", service: "brag-tracker", database: "ok" }, 200, {
+            ...CORS,
+            ...NO_STORE,
+          });
+        } catch {
+          return json({ status: "degraded", service: "brag-tracker", database: "unavailable" }, 503, {
+            ...CORS,
+            ...NO_STORE,
+          });
+        }
+      }
+
       // --- Google OAuth (in-worker) ---
       if (pathname === "/auth/google") return startGoogleLogin(env);
       if (pathname === "/auth/callback") return handleGoogleCallback(req, env);
@@ -210,6 +228,7 @@ export default {
 function isMachinePath(pathname: string): boolean {
   return (
     pathname === "/mcp" ||
+    pathname === "/health" ||
     pathname.startsWith("/api/") ||
     pathname.startsWith("/admin/") ||
     pathname.startsWith("/oauth/") ||
