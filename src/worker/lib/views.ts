@@ -470,10 +470,17 @@ async function copyUrl(){
 // Public installation guide. It lives in the hosted Worker so the source
 // repository can remain private while the self-hosting path stays discoverable.
 export function selfHostPage(ctx: Ctx): string {
+  const publicNav = ctx.email
+    ? `<a href="/dashboard">dashboard</a><a href="/auth/logout">sign out</a>`
+    : `<a href="/">home</a><a href="/connect">connect</a><a href="/auth/google">sign in</a>`;
   return page(
     "brag-tracker · self-host",
-    `${nav(ctx, "selfhost")}
-<div class="wrap">
+    `<header class="top"><div class="in">
+      <a href="/" class="brand mono" style="text-decoration:none;color:inherit">brag<span class="tick">·</span>tracker</a>
+      <span class="sp"></span>
+      <nav class="links">${publicNav}${THEME_CONTROL}</nav>
+    </div></header>
+<section class="lx-hero"><div class="wrap">
   <div class="ey">// self-host</div>
   <h1>Keep the whole stack on your machine.</h1>
   <div class="sub">Run Bragger with a local SQLite database and an offline-first MCP server. Your entries, credentials, and backups stay under your control.</div>
@@ -524,7 +531,7 @@ curl http://127.0.0.1:8787/health</pre>
     <h2 style="font-size:20px;margin-bottom:8px">Local Docker is the default.</h2>
     <div class="note">Your self-hosted instance keeps the same MCP workflow while making storage and runtime ownership explicit.</div>
   </div>
-</div>`,
+</div></section>`,
   );
 }
 
