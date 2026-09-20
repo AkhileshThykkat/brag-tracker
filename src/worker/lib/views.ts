@@ -713,7 +713,8 @@ export function landingPage(signedIn = false): string {
     <section class="lx-cta"><div class="wrap" style="text-align:center">
       <h2>Stop losing your own work.</h2>
       <p style="margin:6px auto 0">Sign in and let Claude Code keep the record for you.</p>
-      <div style="margin-top:22px">${primaryCta}</div>
+      <div style="margin-top:22px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap">${primaryCta}<a class="btn btn-lg" href="/self-host">run it yourself</a></div>
+      <div class="docs-note" style="margin-top:14px"><a href="/self-host">Want to keep your data on your own machine? Read the self-hosting guide →</a></div>
     </div></section>
 
     <footer class="foot"><div class="in">
