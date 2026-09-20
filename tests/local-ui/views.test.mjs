@@ -52,3 +52,27 @@ test("dashboard escapes user content and omits unsafe link protocols", () => {
   assert.match(html, /data-api="\/api\/achievements\/7"/);
   assert.match(html, /localStorage\.setItem\("bragger\.theme"/);
 });
+
+test("dashboard exposes the review queue and keeps exports behind approval", () => {
+  const html = renderDashboard({
+    achievements: [achievement],
+    allAchievements: [achievement],
+    filters: {},
+    projects: [],
+    skills: [],
+  });
+
+  assert.match(html, /id="review-queue-heading"/);
+  assert.match(html, /data-review-queue/);
+  assert.match(html, /fetch\("\/api\/review"/);
+  assert.match(html, /\/api\/achievements\/" \+ encodeURIComponent\(button\.dataset\.reviewId\) \+ "\/review/);
+  assert.match(html, /Approve as work/);
+  assert.match(html, /Approve as personal/);
+  assert.match(html, /Approve as diary/);
+  assert.match(html, /classification_confidence/);
+  assert.match(html, /classification_source/);
+  assert.match(html, /classification_reason/);
+  assert.match(html, /href="\/api\/export\?format=resume"/);
+  assert.match(html, /href="\/api\/export\?format=linkedin"/);
+  assert.match(html, /approved work entries only/);
+});

@@ -64,6 +64,21 @@ function authenticate(request: IncomingMessage, store: LocalStore): number | nul
   return session ? store.authenticateSession(session) : null;
 }
 
+function allowsCredentialMutation(request: IncomingMessage, publicUrl: string): boolean {
+  // Bearer-authenticated clients already present an explicit credential. A
+  // browser cookie request must carry a same-origin signal when the client
+  // provides one, preventing cross-site rotation attempts.
+  if (request.headers.authorization) return true;
+  if (request.headers["sec-fetch-site"] === "cross-site") return false;
+  const origin = request.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(publicUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 function requestBody(request: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -370,6 +385,21 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
   if (!pathname.startsWith("/api/")) return sendJson(response, { error: "not found" }, 404);
   const userId = authenticate(request, context.store);
   if (!userId) return sendJson(response, { error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
+
+  if (pathname === "/api/auth/token/rotate") {
+    if (request.method !== "POST") return methodNotAllowed(response, "POST");
+    if (!allowsCredentialMutation(request, context.config.publicUrl)) {
+      return sendJson(response, { error: "same-origin request required" }, 403);
+    }
+    const rotated = context.store.rotateApiToken(userId);
+    if (!rotated) return sendJson(response, { error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
+    return sendJson(response, {
+      user: rotated.user,
+      api_token: rotated.apiToken,
+      revoked_sessions: rotated.revokedSessions,
+      warning: "The API token is shown once. Store it securely. The previous token and browser sessions are revoked immediately.",
+    });
+  }
 
   if (pathname === "/api/achievements") {
     if (request.method === "GET") {

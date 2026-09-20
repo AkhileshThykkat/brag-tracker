@@ -9,6 +9,7 @@ import type {
   Kind,
   ListFilters,
   LocalUser,
+  LocalTokenRotation,
   ReviewState,
 } from "./types.ts";
 
@@ -175,6 +176,7 @@ export class LocalStore {
   }
 
   authenticateToken(token: string): number | null {
+    if (!token.trim()) return null;
     const row = this.database.get<{ id: number }>(
       "SELECT id FROM users WHERE api_token_hash = ? AND blocked = 0",
       hashToken(token),
@@ -199,6 +201,7 @@ export class LocalStore {
   }
 
   authenticateSession(token: string): number | null {
+    if (!token.trim()) return null;
     const row = this.database.get<{ id: number }>(
       `SELECT users.id
        FROM local_sessions JOIN users ON users.id = local_sessions.user_id
@@ -207,6 +210,37 @@ export class LocalStore {
       Math.floor(Date.now() / 1000),
     );
     return row?.id ?? null;
+  }
+
+  rotateApiToken(userId: number): LocalTokenRotation | null {
+    const existing = this.database.get<UserRow>(
+      "SELECT id, name, email, blocked, created_at FROM users WHERE id = ?",
+      userId,
+    );
+    if (!existing || existing.blocked) return null;
+
+    const apiToken = newToken("bt_");
+    const rotation = this.database.transaction(() => {
+      const updated = this.database.run(
+        "UPDATE users SET api_token_hash = ? WHERE id = ? AND blocked = 0",
+        hashToken(apiToken),
+        userId,
+      );
+      if (updated.changes !== 1) return null;
+      // A token rotation is also a credential-policy boundary. Existing
+      // browser sessions are revoked so a previously authenticated browser
+      // cannot outlive the credential change.
+      const revokedSessions = this.database.run("DELETE FROM local_sessions WHERE user_id = ?", userId).changes;
+      return { revokedSessions };
+    });
+    if (!rotation) return null;
+
+    const user = this.database.get<UserRow>(
+      "SELECT id, name, email, blocked, created_at FROM users WHERE id = ?",
+      userId,
+    );
+    if (!user || user.blocked) return null;
+    return { user: rowToUser(user), apiToken, revokedSessions: rotation.revokedSessions };
   }
 
   getAchievement(userId: number, id: number): Achievement | null {

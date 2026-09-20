@@ -127,6 +127,130 @@ const UI_SCRIPT = `<script>
       }
     });
   });
+
+  var reviewQueue = document.querySelector("[data-review-queue]");
+  if (reviewQueue) {
+    var reviewList = reviewQueue.querySelector("[data-review-list]");
+    var reviewStatus = reviewQueue.querySelector("[data-review-status]");
+    var reviewEmpty = reviewQueue.querySelector("[data-review-empty]");
+    var reviewError = reviewQueue.querySelector("[data-review-error]");
+
+    function reviewText(value, fallback) {
+      return value === null || value === undefined || value === "" ? fallback : String(value);
+    }
+
+    function metadata(label, value) {
+      var item = document.createElement("span");
+      item.textContent = label + ": " + value;
+      return item;
+    }
+
+    function renderReviewItem(achievement) {
+      var article = document.createElement("article");
+      article.className = "review-item";
+
+      var heading = document.createElement("div");
+      heading.className = "review-item-heading";
+      var title = document.createElement("h3");
+      title.textContent = reviewText(achievement.title, "Untitled achievement");
+      heading.appendChild(title);
+      var date = document.createElement("span");
+      date.className = "help";
+      date.textContent = reviewText(achievement.occurred_on, "Undated");
+      heading.appendChild(date);
+      article.appendChild(heading);
+
+      var summary = document.createElement("p");
+      summary.className = "achievement-summary";
+      summary.textContent = reviewText(achievement.summary, "No summary provided.");
+      article.appendChild(summary);
+
+      var details = document.createElement("div");
+      details.className = "review-meta";
+      details.appendChild(metadata("Suggested kind", reviewText(achievement.kind, "work")));
+      var confidence = typeof achievement.classification_confidence === "number"
+        ? Math.round(achievement.classification_confidence * 100) + "%"
+        : "unknown";
+      details.appendChild(metadata("Confidence", confidence));
+      details.appendChild(metadata("Source", reviewText(achievement.classification_source, "unknown")));
+      details.appendChild(metadata("Version", reviewText(achievement.classification_version, "unknown")));
+      article.appendChild(details);
+
+      var reason = document.createElement("p");
+      reason.className = "review-reason";
+      reason.textContent = "Why it needs review: " + reviewText(achievement.classification_reason, "The classifier could not make a confident decision.");
+      article.appendChild(reason);
+
+      var actions = document.createElement("div");
+      actions.className = "review-actions";
+      actions.setAttribute("aria-label", "Approve this achievement");
+      [
+        ["work", "Approve as work", "primary"],
+        ["personal", "Approve as personal", ""],
+        ["diary", "Approve as diary", ""],
+      ].forEach(function (option) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = option[2] ? "button " + option[2] : "button";
+        button.dataset.reviewKind = option[0];
+        button.dataset.reviewId = String(achievement.id);
+        button.textContent = option[1];
+        actions.appendChild(button);
+      });
+      article.appendChild(actions);
+      return article;
+    }
+
+    function showReviewError(message) {
+      if (reviewStatus) reviewStatus.hidden = true;
+      if (reviewError) {
+        reviewError.hidden = false;
+        reviewError.textContent = message;
+      }
+    }
+
+    async function loadReviewQueue() {
+      try {
+        var response = await fetch("/api/review", { headers: { accept: "application/json" } });
+        var body = await response.json().catch(function () { return {}; });
+        if (!response.ok) throw new Error(body.error || "The review queue could not be loaded.");
+        var achievements = Array.isArray(body.achievements) ? body.achievements : [];
+        if (reviewStatus) reviewStatus.hidden = true;
+        if (!reviewList || !reviewEmpty) return;
+        reviewList.replaceChildren();
+        reviewEmpty.hidden = achievements.length !== 0;
+        achievements.forEach(function (achievement) { reviewList.appendChild(renderReviewItem(achievement)); });
+      } catch (error) {
+        showReviewError(error instanceof Error ? error.message : "The review queue could not be loaded.");
+      }
+    }
+
+    reviewQueue.addEventListener("click", async function (event) {
+      var button = event.target.closest("button[data-review-kind]");
+      if (!button) return;
+      button.disabled = true;
+      var itemStatus = document.createElement("span");
+      itemStatus.className = "help";
+      itemStatus.setAttribute("role", "status");
+      itemStatus.textContent = "Saving…";
+      button.parentElement.appendChild(itemStatus);
+      try {
+        var response = await fetch("/api/achievements/" + encodeURIComponent(button.dataset.reviewId) + "/review", {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json" },
+          body: JSON.stringify({ review_state: "approved", kind: button.dataset.reviewKind }),
+        });
+        var body = await response.json().catch(function () { return {}; });
+        if (!response.ok) throw new Error(body.error || "The review could not be saved.");
+        window.location.reload();
+      } catch (error) {
+        button.disabled = false;
+        itemStatus.textContent = error instanceof Error ? error.message : "The review could not be saved.";
+      }
+    });
+
+    loadReviewQueue();
+  }
 }());
 </script>`;
 
@@ -244,6 +368,25 @@ h3 { margin-bottom: 8px; font-size: 1.05rem; }
 .edit-details { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 15px; }
 .edit-details summary { color: var(--accent-deep); cursor: pointer; font: .74rem ui-monospace, SFMono-Regular, monospace; }
 .edit-details form { margin-top: 18px; }
+.review-section { margin: 42px 0 48px; border: 1px solid var(--rule); background: var(--panel); }
+.review-section-header { padding: 24px 25px 20px; border-bottom: 1px solid var(--rule); }
+.review-section-header h2 { margin-bottom: 8px; }
+.review-section-header p { max-width: 720px; margin-bottom: 0; color: var(--muted); }
+.review-list { padding: 0 25px; }
+.review-item { padding: 24px 0; border-bottom: 1px solid var(--rule); }
+.review-item:last-child { border-bottom: 0; }
+.review-item-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
+.review-item h3 { margin-bottom: 8px; font: 600 clamp(1.2rem, 2.5vw, 1.65rem)/1.15 Georgia, serif; }
+.review-item .achievement-summary { margin-bottom: 15px; }
+.review-meta { display: flex; flex-wrap: wrap; gap: 7px 16px; color: var(--muted); font: .72rem ui-monospace, SFMono-Regular, monospace; }
+.review-reason { margin: 14px 0 0; color: var(--muted); font-size: .9rem; }
+.review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+.review-empty, .review-error, .review-loading { margin: 0; padding: 22px 25px; color: var(--muted); }
+.review-error { border-left: 4px solid var(--danger); color: var(--danger); background: var(--accent-wash); }
+.export-boundary { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 32px 0 42px; padding: 20px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.export-boundary h2 { margin-bottom: 6px; font-size: 1.35rem; }
+.export-boundary p { max-width: 660px; margin-bottom: 0; color: var(--muted); font-size: .9rem; }
+.export-actions { display: flex; flex-wrap: wrap; gap: 8px; white-space: nowrap; }
 .empty { border: 1px dashed var(--rule); padding: 38px 25px; color: var(--muted); }
 .empty strong { display: block; margin-bottom: 6px; color: var(--ink); font: 600 1.25rem Georgia, serif; }
 .token-box { overflow-wrap: anywhere; margin: 20px 0; border: 1px solid var(--rule); padding: 17px; background: var(--paper); color: var(--accent-deep); font: .87rem/1.5 ui-monospace, SFMono-Regular, monospace; }
@@ -263,6 +406,9 @@ h3 { margin-bottom: 8px; font-size: 1.05rem; }
   .form-grid, .filters { grid-template-columns: 1fr; }
   .filter:first-child, .filter-actions { grid-column: auto; }
   .achievement { grid-template-columns: 38px minmax(0, 1fr); gap: 10px; }
+  .review-item-heading, .export-boundary { display: block; }
+  .review-item-heading .help, .export-actions { display: flex; margin-top: 10px; }
+  .export-actions { white-space: normal; }
   h1 { font-size: 3.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
@@ -336,10 +482,18 @@ function newAchievementForm(): string {
   return `<section class="panel form-panel" aria-labelledby="new-achievement-heading"><h2 id="new-achievement-heading">Add an achievement</h2><p class="help">Capture the useful detail while it is still fresh. Nothing leaves this instance.</p><form method="post" action="/achievements" data-async data-api="/api/achievements"><div class="form-grid">${field("Title", "title", "", { required: true, placeholder: "Shipped a safer release pipeline" })}${field("Project", "project", "", { placeholder: "Bragger" })}<div class="field full"><label for="new-summary">Summary</label><textarea id="new-summary" name="summary" required placeholder="What changed, in one resume-ready sentence?"></textarea></div><div class="field full"><label for="new-what">What I did</label><textarea id="new-what" name="what_i_did" placeholder="The technical work you owned"></textarea></div><div class="field full"><label for="new-impact">Impact</label><textarea id="new-impact" name="impact" placeholder="The outcome, metric, or change in confidence"></textarea></div>${field("Skills", "skills", "", { placeholder: "TypeScript, SQLite" })}<div class="field"><label for="new-status">Status</label><select id="new-status" name="status"><option value="shipped">Shipped</option><option value="in-progress">In progress</option><option value="prototype">Prototype</option></select></div>${field("Date", "occurred_on", new Date().toISOString().slice(0, 10), { type: "date" })}${field("Complexity", "complexity", "", { placeholder: "Why this was non-trivial" })}<div class="field full"><label for="new-links">Links</label><textarea id="new-links" name="links" placeholder="Repository | https://example.com"></textarea><span class="help">One link per line, formatted as label | URL.</span></div></div><div class="form-actions"><button class="button primary" type="submit">Save achievement</button><span class="help" data-form-status role="status"></span></div></form></section>`;
 }
 
+function reviewQueueSection(): string {
+  return `<section class="review-section" data-review-queue aria-labelledby="review-queue-heading"><div class="review-section-header"><p class="eyebrow">LOCAL / NEEDS A DECISION</p><h2 id="review-queue-heading">Review queue</h2><p>Ambiguous entries stay out of exports until you decide where they belong. The suggestions below come from the local classifier and can be approved as work, personal, or diary.</p></div><p class="review-loading" data-review-status role="status">Loading entries that need review…</p><div class="review-list" data-review-list></div><p class="review-empty" data-review-empty hidden>No entries need a decision. New ambiguous entries will appear here.</p><p class="review-error" data-review-error role="alert" hidden></p></section>`;
+}
+
+function exportBoundary(): string {
+  return `<section class="export-boundary" aria-labelledby="export-boundary-heading"><div><h2 id="export-boundary-heading">Export the approved work log</h2><p>Exports include approved work entries only. Personal and diary records stay in the local database, and anything still in review stays out until you approve it.</p></div><div class="export-actions"><a class="button" href="/api/export?format=resume">Resume text</a><a class="button" href="/api/export?format=linkedin">LinkedIn text</a></div></section>`;
+}
+
 export function renderDashboard(model: DashboardViewModel): string {
   const list = model.achievements.length
     ? `<div class="achievement-list">${model.achievements.map(renderAchievement).join("")}</div>`
     : `<div class="empty"><strong>Your log is quiet.</strong>Capture the first useful detail below, then let the record compound.</div>`;
-  const content = `${header({ authenticated: true })}<main class="main">${noticeText(model.notice)}${model.error ? `<p class="error" role="alert">${escapeHtml(model.error)}</p>` : ""}<section class="dashboard-intro"><div><p class="eyebrow">LOCAL / WORK LOG</p><h1>Work, kept as it happens.</h1><p class="lede">A private, searchable record of the decisions, releases, and hard-won details you will want later.</p></div><div class="stats"><span class="stat-number">${model.allAchievements.length}</span><span class="stat-label">ACHIEVEMENTS</span></div></section>${filterForm(model.filters, model.projects, model.skills)}<div class="section-heading"><h2>Achievement ledger</h2><p>${model.achievements.length} shown</p></div>${list}<div class="section-heading"><h2>Keep the trail warm</h2></div>${newAchievementForm()}</main><footer class="footer">SQLite local runtime · offline by default · <a href="/health">health</a> · <code>/mcp</code></footer>`;
+  const content = `${header({ authenticated: true })}<main class="main">${noticeText(model.notice)}${model.error ? `<p class="error" role="alert">${escapeHtml(model.error)}</p>` : ""}<section class="dashboard-intro"><div><p class="eyebrow">LOCAL / WORK LOG</p><h1>Work, kept as it happens.</h1><p class="lede">A private, searchable record of the decisions, releases, and hard-won details you will want later.</p></div><div class="stats"><span class="stat-number">${model.allAchievements.length}</span><span class="stat-label">ACHIEVEMENTS</span></div></section>${filterForm(model.filters, model.projects, model.skills)}${reviewQueueSection()}${exportBoundary()}<div class="section-heading"><h2>Achievement ledger</h2><p>${model.achievements.length} shown</p></div>${list}<div class="section-heading"><h2>Keep the trail warm</h2></div>${newAchievementForm()}</main><footer class="footer">SQLite local runtime · offline by default · <a href="/health">health</a> · <code>/mcp</code></footer>`;
   return documentPage("Dashboard", content);
 }

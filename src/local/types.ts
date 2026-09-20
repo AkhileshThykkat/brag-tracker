@@ -44,6 +44,12 @@ export interface LocalUser {
   created_at: string;
 }
 
+export interface LocalTokenRotation {
+  user: LocalUser;
+  apiToken: string;
+  revokedSessions: number;
+}
+
 export interface HealthStatus {
   status: "ok" | "degraded";
   service: "brag-tracker-local";
