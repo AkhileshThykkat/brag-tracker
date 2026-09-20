@@ -12,7 +12,9 @@ function esc(s: string): string {
 // hairline rules, editorial rows, compact metadata, and a restrained sans/mono pairing.
 const STYLE = `
 :root{--bg:#faf7f0;--panel:#f2eee6;--panel-2:#ece8de;--line:#dcd6ca;--text:#1a1916;--dim:#625e55;--amber:#bd4f17;--amber-2:#9f3f10;--green:#55703f;--purple:#6f4fd6;--rust:#a8402a;--ring:#bd4f17;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0d0d0c;--panel:#171715;--panel-2:#21211e;--line:#302f2a;--text:#f4f1ea;--dim:#aaa59a;--amber:#e56c24;--amber-2:#f28a43;--green:#9dbb86;--purple:#b79bff;--rust:#ef8d73;--ring:#e56c24;color-scheme:dark}}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0d0d0c;--panel:#171715;--panel-2:#21211e;--line:#302f2a;--text:#f4f1ea;--dim:#aaa59a;--amber:#e56c24;--amber-2:#f28a43;--green:#9dbb86;--purple:#b79bff;--rust:#ef8d73;--ring:#e56c24;color-scheme:dark}}
+:root[data-theme="light"]{--bg:#faf7f0;--panel:#f2eee6;--panel-2:#ece8de;--line:#dcd6ca;--text:#1a1916;--dim:#625e55;--amber:#bd4f17;--amber-2:#9f3f10;--green:#55703f;--purple:#6f4fd6;--rust:#a8402a;--ring:#bd4f17;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0d0d0c;--panel:#171715;--panel-2:#21211e;--line:#302f2a;--text:#f4f1ea;--dim:#aaa59a;--amber:#e56c24;--amber-2:#f28a43;--green:#9dbb86;--purple:#b79bff;--rust:#ef8d73;--ring:#e56c24;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
 body{background:var(--bg);color:var(--text);font-family:'Inter',ui-sans-serif,system-ui,-apple-system,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;background-image:radial-gradient(circle at 82% -18%,color-mix(in srgb,var(--amber) 8%,transparent),transparent 28rem)}
@@ -24,6 +26,7 @@ button{font-family:inherit;cursor:pointer;background:none;color:inherit;border:0
 .nav .in{max-width:1216px;margin:0 auto;padding:15px 24px;display:flex;align-items:center;gap:24px}
 .brand{font-size:14px;text-transform:uppercase;letter-spacing:.12em;white-space:nowrap;font-weight:800}.brand .tick{color:var(--amber)}.brand .caret{display:inline-block;width:5px;height:14px;background:var(--amber);vertical-align:-2px;margin-left:3px;animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
 .nav .sp{flex:1}.nav .links{display:flex;gap:22px;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:600}.nav .links a{color:var(--dim);transition:color .2s ease}.nav .links a:hover,.nav .links a.on{color:var(--text)}
+.theme-control{position:fixed;right:24px;bottom:20px;z-index:50;display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 8px 24px color-mix(in srgb,var(--text) 10%,transparent);font:11px/1 'SFMono-Regular',Consolas,monospace;letter-spacing:.04em;color:var(--dim);backdrop-filter:blur(10px);transition:border-color .2s ease,color .2s ease,transform .2s ease}.theme-control:hover{border-color:var(--amber);color:var(--text);transform:translateY(-1px)}.theme-control:active{transform:translateY(0)}.theme-control .theme-icon{font-size:14px;color:var(--amber)}.theme-control b{color:var(--text);font-weight:700}
 .wrap{max-width:1216px;margin:0 auto;padding:52px 24px 88px}.ey{display:inline-flex;align-items:center;gap:12px;font-size:11px;color:var(--amber);text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:16px}.ey::before{content:"";width:28px;height:1px;background:var(--amber)}
 h1{font-size:clamp(2.5rem,5vw,5rem);font-weight:800;letter-spacing:-.055em;line-height:.98;margin-bottom:16px;max-width:12ch}.sub{color:var(--dim);font-size:clamp(1rem,1rem + .2vw,1.15rem);max-width:56ch;line-height:1.6}
 .stats{display:flex;gap:0;flex-wrap:wrap;margin:48px 0 28px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.stat{padding:18px 28px 18px 0;margin-right:28px;min-width:112px}.stat .n{font-size:2rem;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--amber)}.stat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-top:8px;font-weight:700}
@@ -121,10 +124,16 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{font-family:'SFMono-Regular',Consolas,monospace;font-size:16px;margin-bottom:10px}
 textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 'SFMono-Regular',Consolas,monospace}
-@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}}
+@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}.theme-control{right:14px;bottom:14px}}
 `;
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
+
+const THEME_BOOTSTRAP = `<script>(function(){try{var t=localStorage.getItem('bragger.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();</script>`;
+
+const THEME_CONTROL = `<button class="theme-control" type="button" data-theme-control aria-label="Theme: system. Click to change" title="Theme: system"><span class="theme-icon" aria-hidden="true">◐</span><span>theme: <b data-theme-label aria-live="polite">system</b></span></button>`;
+
+const THEME_SCRIPT = `<script>(function(){var key='bragger.theme',modes=['system','light','dark'],control=document.querySelector('[data-theme-control]');if(!control)return;var label=control.querySelector('[data-theme-label]');function mode(){var t=document.documentElement.dataset.theme;return t==='light'||t==='dark'?t:'system';}function setTheme(next){if(next==='system'){delete document.documentElement.dataset.theme;}else{document.documentElement.dataset.theme=next;}try{localStorage.setItem(key,next);}catch(e){}if(label)label.textContent=next;control.setAttribute('aria-label','Theme: '+next+'. Click to change');control.title='Theme: '+next;}setTheme((function(){try{var t=localStorage.getItem(key);return modes.indexOf(t)>=0?t:'system';}catch(e){return 'system';}})());control.addEventListener('click',function(){setTheme(modes[(modes.indexOf(mode())+1)%modes.length]);});})();</script>`;
 
 interface Ctx {
   email: string | null;
@@ -153,7 +162,7 @@ function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "conne
 }
 
 function page(title: string, inner: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${FONTS}<style>${STYLE}</style></head><body>${inner}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${THEME_BOOTSTRAP}${FONTS}<style>${STYLE}</style></head><body>${inner}${THEME_CONTROL}${THEME_SCRIPT}</body></html>`;
 }
 
 function card(a: Achievement, actions = false): string {
