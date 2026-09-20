@@ -8,6 +8,8 @@ import { dispatchMcp } from "./mcp.ts";
 // @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
 import { createLinkedInExport, createResumeExport, LocalStore, validateAchievementInput } from "./store.ts";
 import type { AchievementInput, AchievementStatus } from "./types";
+// @ts-expect-error TS5097: Node's native TypeScript loader resolves .ts specifiers at runtime.
+import { renderDashboard, renderLoginPage, renderSetupPage, renderTokenPage } from "./views.ts";
 
 const MAX_BODY_BYTES = 1_000_000;
 const SESSION_COOKIE = "bragger_local_session";
@@ -15,7 +17,7 @@ const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
-  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'",
 };
 
 export interface LocalServerContext {
@@ -78,8 +80,12 @@ function requestBody(request: IncomingMessage): Promise<Record<string, unknown>>
     });
     request.on("end", () => {
       if (size === 0) return resolve({});
+      const raw = Buffer.concat(chunks).toString("utf8");
+      if (request.headers["content-type"]?.split(";", 1)[0].trim() === "application/x-www-form-urlencoded") {
+        return resolve(Object.fromEntries(new URLSearchParams(raw)));
+      }
       try {
-        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        const parsed: unknown = JSON.parse(raw);
         if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("JSON body must be an object");
         resolve(parsed as Record<string, unknown>);
       } catch (error) {
@@ -90,29 +96,114 @@ function requestBody(request: IncomingMessage): Promise<Record<string, unknown>>
   });
 }
 
-function htmlPage(context: LocalServerContext): string {
-  const setupRequired = context.store.ownerCount() === 0;
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bragger local</title><style>
-:root{font-family:system-ui,sans-serif;color:#27231e;background:#f8f2e8}body{max-width:760px;margin:0 auto;padding:4rem 1.5rem;line-height:1.6}code{font-family:ui-monospace,monospace}a{color:#b84a28}strong{color:#b84a28}
-</style></head><body><p><strong>BRAGGER / LOCAL</strong></p><h1>Your work, kept locally.</h1>
-<p>This instance uses SQLite at <code>${escapeHtml(context.config.databasePath)}</code> and makes no outbound network requests.</p>
-<p>${setupRequired ? "Create the first owner through <code>POST /setup</code>." : "The local owner is configured. Use the local dashboard or MCP client against this server."}</p>
-<p>Health: <a href="/health"><code>/health</code></a> · MCP: <code>${escapeHtml(context.config.publicUrl)}/mcp</code></p>
-</body></html>`;
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
-}
-
 function parseAchievementInput(body: Record<string, unknown>): AchievementInput {
   return body as unknown as AchievementInput;
 }
 
 function parseStatus(value: string | null): AchievementStatus | undefined {
   return value === "shipped" || value === "in-progress" || value === "prototype" ? value : undefined;
+}
+
+function prefersHtml(request: IncomingMessage): boolean {
+  const accept = request.headers.accept ?? "";
+  return accept.includes("text/html") || request.headers["content-type"]?.startsWith("application/x-www-form-urlencoded") === true;
+}
+
+function sendHtml(response: ServerResponse, body: string, status = 200, headers: Record<string, string> = {}): void {
+  response.writeHead(status, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    ...SECURITY_HEADERS,
+    ...headers,
+    "content-length": Buffer.byteLength(body),
+  });
+  response.end(body);
+}
+
+function redirect(response: ServerResponse, location: string, headers: Record<string, string> = {}): void {
+  response.writeHead(303, { location, "cache-control": "no-store", ...SECURITY_HEADERS, ...headers });
+  response.end();
+}
+
+function textValue(body: Record<string, unknown>, key: string): string {
+  return typeof body[key] === "string" ? body[key] : "";
+}
+
+function parseSkills(value: string): string[] {
+  return value.split(",").map((skill) => skill.trim()).filter(Boolean);
+}
+
+function parseLinks(value: string): { label: string; url: string }[] {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const separator = line.indexOf("|");
+      if (separator < 0) return { label: "Link", url: line };
+      return { label: line.slice(0, separator).trim() || "Link", url: line.slice(separator + 1).trim() };
+    })
+    .filter((link) => link.url);
+}
+
+function parseAchievementForm(body: Record<string, unknown>): AchievementInput {
+  const input: AchievementInput = {
+    title: textValue(body, "title"),
+    summary: textValue(body, "summary"),
+    what_i_did: textValue(body, "what_i_did"),
+    impact: textValue(body, "impact"),
+    skills: parseSkills(textValue(body, "skills")),
+    complexity: textValue(body, "complexity"),
+    project: textValue(body, "project"),
+    links: parseLinks(textValue(body, "links")),
+    status: parseStatus(textValue(body, "status")) ?? "shipped",
+  };
+  const occurredOn = textValue(body, "occurred_on");
+  if (occurredOn) input.occurred_on = occurredOn;
+  return input;
+}
+
+function dashboardFilters(searchParams: URLSearchParams): { query?: string; project?: string; skill?: string; status?: AchievementStatus } {
+  return {
+    query: searchParams.get("q")?.trim() || undefined,
+    project: searchParams.get("project")?.trim() || undefined,
+    skill: searchParams.get("skill")?.trim() || undefined,
+    status: parseStatus(searchParams.get("status")),
+  };
+}
+
+function filterDashboardAchievements(
+  achievements: ReturnType<LocalStore["listAchievements"]>,
+  filters: { query?: string; project?: string; skill?: string; status?: AchievementStatus },
+) {
+  const query = filters.query?.toLowerCase();
+  return achievements.filter((achievement) => {
+    if (filters.project && achievement.project !== filters.project) return false;
+    if (filters.skill && !achievement.skills.includes(filters.skill)) return false;
+    if (filters.status && achievement.status !== filters.status) return false;
+    if (query && ![achievement.title, achievement.summary, achievement.project, achievement.what_i_did, achievement.impact].some((value) => value.toLowerCase().includes(query))) return false;
+    return true;
+  });
+}
+
+function dashboardPage(context: LocalServerContext, userId: number, searchParams: URLSearchParams, error?: string): string {
+  const allAchievements = context.store.listAchievements(userId, { kind: "work" });
+  const filters = dashboardFilters(searchParams);
+  const projects = [...new Set(allAchievements.map((achievement) => achievement.project).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const skills = [...new Set(allAchievements.flatMap((achievement) => achievement.skills))].sort((a, b) => a.localeCompare(b));
+  return renderDashboard({
+    allAchievements,
+    achievements: filterDashboardAchievements(allAchievements, filters),
+    filters,
+    projects,
+    skills,
+    notice: searchParams.get("notice") ?? undefined,
+    error,
+  });
+}
+
+function htmlUnauthorized(response: ServerResponse): void {
+  redirect(response, "/login");
 }
 
 async function handleRequest(request: IncomingMessage, response: ServerResponse, context: LocalServerContext): Promise<void> {
@@ -129,51 +220,107 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse,
     return;
   }
 
-  if (pathname === "/") {
+  if (pathname === "/" || pathname === "/dashboard") {
     if (request.method !== "GET") return methodNotAllowed(response, "GET");
-    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", ...SECURITY_HEADERS });
-    response.end(htmlPage(context));
-    return;
+    if (context.store.ownerCount() === 0) return sendHtml(response, renderSetupPage());
+    const userId = authenticate(request, context.store);
+    if (!userId) return sendHtml(response, renderLoginPage());
+    return sendHtml(response, dashboardPage(context, userId, searchParams));
   }
 
   if (pathname === "/setup") {
-    if (request.method === "GET") return sendJson(response, { setup_required: context.store.ownerCount() === 0, mode: context.config.signupMode });
+    if (request.method === "GET") {
+      if (!prefersHtml(request)) return sendJson(response, { setup_required: context.store.ownerCount() === 0, mode: context.config.signupMode });
+      return sendHtml(response, context.store.ownerCount() === 0 ? renderSetupPage() : renderLoginPage("This local instance is already configured."));
+    }
     if (request.method !== "POST") return methodNotAllowed(response, "GET, POST");
-    if (context.store.ownerCount() > 0) return sendJson(response, { error: "owner already configured" }, 409);
+    if (context.store.ownerCount() > 0) {
+      return prefersHtml(request) ? sendHtml(response, renderSetupPage("This local instance is already configured."), 409) : sendJson(response, { error: "owner already configured" }, 409);
+    }
     try {
       const body = await requestBody(request);
       const created = context.store.createOwner({
-        name: typeof body.name === "string" ? body.name : "",
-        email: typeof body.email === "string" ? body.email : "",
-        password: typeof body.password === "string" ? body.password : "",
+        name: textValue(body, "name"),
+        email: textValue(body, "email"),
+        password: textValue(body, "password"),
       });
+      if (prefersHtml(request)) return sendHtml(response, renderTokenPage(created.user, created.apiToken), 201);
       return sendJson(response, { user: created.user, api_token: created.apiToken, warning: "The API token is shown once. Store it securely." }, 201);
     } catch (error) {
-      return sendJson(response, { error: error instanceof Error ? error.message : "invalid setup request" }, 400);
+      const message = error instanceof Error ? error.message : "invalid setup request";
+      return prefersHtml(request) ? sendHtml(response, renderSetupPage(message), 400) : sendJson(response, { error: message }, 400);
     }
   }
 
   if (pathname === "/login") {
-    if (request.method !== "POST") return methodNotAllowed(response, "POST");
+    if (request.method === "GET") {
+      if (context.store.ownerCount() === 0) return sendHtml(response, renderSetupPage());
+      return sendHtml(response, renderLoginPage());
+    }
+    if (request.method !== "POST") return methodNotAllowed(response, "GET, POST");
     try {
       const body = await requestBody(request);
-      const loggedIn = context.store.authenticatePassword(
-        typeof body.email === "string" ? body.email : "",
-        typeof body.password === "string" ? body.password : "",
-        context.config.sessionTtlSeconds,
-      );
-      if (!loggedIn) return sendJson(response, { error: "invalid credentials" }, 401);
-      return sendJson(response, { authenticated: true }, 200, {
-        "set-cookie": `${SESSION_COOKIE}=${encodeURIComponent(loggedIn.sessionToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${context.config.sessionTtlSeconds}`,
-      });
+      const loggedIn = context.store.authenticatePassword(textValue(body, "email"), textValue(body, "password"), context.config.sessionTtlSeconds);
+      if (!loggedIn) {
+        return prefersHtml(request) ? sendHtml(response, renderLoginPage("Email or password is incorrect."), 401) : sendJson(response, { error: "invalid credentials" }, 401);
+      }
+      const cookie = `${SESSION_COOKIE}=${encodeURIComponent(loggedIn.sessionToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${context.config.sessionTtlSeconds}`;
+      if (prefersHtml(request)) return redirect(response, "/", { "set-cookie": cookie });
+      return sendJson(response, { authenticated: true }, 200, { "set-cookie": cookie });
     } catch (error) {
-      return sendJson(response, { error: error instanceof Error ? error.message : "invalid login request" }, 400);
+      const message = error instanceof Error ? error.message : "invalid login request";
+      return prefersHtml(request) ? sendHtml(response, renderLoginPage(message), 400) : sendJson(response, { error: message }, 400);
     }
   }
 
   if (pathname === "/logout") {
     if (request.method !== "POST") return methodNotAllowed(response, "POST");
-    return sendJson(response, { authenticated: false }, 200, { "set-cookie": `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0` });
+    const cookie = `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`;
+    if (prefersHtml(request)) return redirect(response, "/login", { "set-cookie": cookie });
+    return sendJson(response, { authenticated: false }, 200, { "set-cookie": cookie });
+  }
+
+  if (pathname === "/achievements" && request.method === "POST") {
+    const userId = authenticate(request, context.store);
+    if (!userId) return prefersHtml(request) ? htmlUnauthorized(response) : sendJson(response, { error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
+    try {
+      const body = await requestBody(request);
+      const input = prefersHtml(request) ? parseAchievementForm(body) : parseAchievementInput(body);
+      const validationError = validateAchievementInput(input, true);
+      if (validationError) return prefersHtml(request) ? sendHtml(response, dashboardPage(context, userId, new URLSearchParams(), validationError), 400) : sendJson(response, { error: validationError }, 400);
+      const created = context.store.createAchievement(userId, input);
+      if (prefersHtml(request)) return redirect(response, "/?notice=created");
+      return sendJson(response, created, 201);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "invalid request";
+      return prefersHtml(request) ? sendHtml(response, dashboardPage(context, userId, new URLSearchParams(), message), 400) : sendJson(response, { error: message }, 400);
+    }
+  }
+
+  const formIdMatch = pathname.match(/^\/achievements\/(\d+)$/);
+  if (formIdMatch && request.method === "POST") {
+    const userId = authenticate(request, context.store);
+    if (!userId) return prefersHtml(request) ? htmlUnauthorized(response) : sendJson(response, { error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
+    const id = Number(formIdMatch[1]);
+    try {
+      const body = await requestBody(request);
+      const updated = context.store.updateAchievement(userId, id, parseAchievementForm(body));
+      if (!updated) return prefersHtml(request) ? sendHtml(response, dashboardPage(context, userId, new URLSearchParams(), "Achievement not found."), 404) : sendJson(response, { error: "not found" }, 404);
+      return prefersHtml(request) ? redirect(response, "/?notice=updated") : sendJson(response, updated);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "invalid request";
+      return prefersHtml(request) ? sendHtml(response, dashboardPage(context, userId, new URLSearchParams(), message), 400) : sendJson(response, { error: message }, 400);
+    }
+  }
+
+  const deleteFormMatch = pathname.match(/^\/achievements\/(\d+)\/delete$/);
+  if (deleteFormMatch && request.method === "POST") {
+    const userId = authenticate(request, context.store);
+    if (!userId) return prefersHtml(request) ? htmlUnauthorized(response) : sendJson(response, { error: "unauthorized" }, 401, { "www-authenticate": "Bearer" });
+    const id = Number(deleteFormMatch[1]);
+    const deleted = context.store.deleteAchievement(userId, id);
+    if (!deleted) return prefersHtml(request) ? sendHtml(response, dashboardPage(context, userId, new URLSearchParams(), "Achievement not found."), 404) : sendJson(response, { error: "not found" }, 404);
+    return prefersHtml(request) ? redirect(response, "/?notice=deleted") : sendJson(response, { deleted: id });
   }
 
   if (pathname === "/mcp") {

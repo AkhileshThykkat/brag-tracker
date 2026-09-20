@@ -1,5 +1,7 @@
 import type { AchievementInput, Env } from "./types";
 import { CORS, html, json, preflight, redirect, text } from "./lib/http";
+import { INPUT_LIMITS, hasAcceptableLength, readJsonBody } from "./lib/limits";
+import { runtimeConfig, siteOrigin } from "./lib/runtime";
 import { hasValidAdminToken, identify, resolveUserId } from "./lib/auth";
 import { handleGoogleCallback, startGoogleLogin } from "./lib/oauth";
 import { authorizationServerMetadata, protectedResourceMetadata } from "./lib/mcp_auth/metadata";
@@ -42,6 +44,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
+    const config = runtimeConfig(env);
 
     try {
       // CORS preflight for every machine-facing endpoint (MCP + OAuth + discovery).
@@ -52,17 +55,17 @@ export default {
 
       // --- MCP discovery (public, unauthenticated) ---
       // RFC 9728 / RFC 8414 metadata that lets any compliant client bootstrap OAuth.
-      if (pathname === "/.well-known/oauth-protected-resource") {
+      if (config.mcpOAuth === "on" && pathname === "/.well-known/oauth-protected-resource") {
         return json(protectedResourceMetadata(env), 200, CORS);
       }
-      if (pathname === "/.well-known/oauth-authorization-server") {
+      if (config.mcpOAuth === "on" && pathname === "/.well-known/oauth-authorization-server") {
         return json(authorizationServerMetadata(env), 200, CORS);
       }
       // RFC 7591 dynamic client registration.
-      if (pathname === "/oauth/register") return handleRegister(req, env);
+      if (config.mcpOAuth === "on" && pathname === "/oauth/register") return handleRegister(req, env);
       // Authorization-code + PKCE flow (authenticates via the same Google login).
-      if (pathname === "/oauth/authorize") return handleAuthorize(req, env);
-      if (pathname === "/oauth/token") return handleToken(req, env);
+      if (config.mcpOAuth === "on" && pathname === "/oauth/authorize") return handleAuthorize(req, env);
+      if (config.mcpOAuth === "on" && pathname === "/oauth/token") return handleToken(req, env);
 
       // Public liveness/readiness probe. Keep the payload small and free of deployment,
       // identity, and secret details so it is safe for uptime checks and local smoke tests.
@@ -88,7 +91,7 @@ export default {
       if (pathname === "/auth/logout") {
         return html(loggedOutPage(), 200, {
           ...NO_STORE,
-          "set-cookie": clearSessionCookie(env.SITE_URL.startsWith("https://")),
+          "set-cookie": clearSessionCookie(config.siteUrl.startsWith("https://")),
         });
       }
 
@@ -113,7 +116,7 @@ export default {
       // and token section adapt to whether there's a session.
       if (pathname === "/connect") {
         const id = await identify(req, env);
-        const mcpUrl = `${new URL(env.SITE_URL).origin}/mcp`;
+        const mcpUrl = `${siteOrigin(env)}/mcp`;
         return html(connectPage(mcpUrl, { email: id?.email ?? null, isAdmin: id?.isAdmin ?? false }), 200, NO_STORE);
       }
 
@@ -157,8 +160,19 @@ export default {
           return json({ users: await listUsers(env) });
         }
         if (pathname === "/admin/users" && req.method === "POST") {
-          const body = await req.json().catch(() => null);
-          if (!body || typeof body !== "object" || !(body as any).name || !(body as any).email) {
+          const parsed = await readJsonBody(req);
+          if (!parsed.ok) {
+            return json({ error: parsed.reason === "too_large" ? "request body too large" : "invalid json body" }, parsed.reason === "too_large" ? 413 : 400);
+          }
+          const body = parsed.value;
+          if (
+            !body ||
+            typeof body !== "object" ||
+            !hasAcceptableLength((body as any).name, INPUT_LIMITS.nameChars) ||
+            !hasAcceptableLength((body as any).email, INPUT_LIMITS.emailChars) ||
+            !(body as any).name.trim() ||
+            !(body as any).email.trim()
+          ) {
             return json({ error: "name and email are required" }, 400);
           }
           const { name, email } = body as { name: string; email: string };
@@ -194,12 +208,15 @@ export default {
         if (!userId) {
           // Point compliant clients at our protected-resource metadata (RFC 9728) so they
           // can discover the authorization server and run OAuth. Without this, clients that
-          // can't hand-paste a token (Claude.ai, ChatGPT, VS Code) never start the flow.
-          const meta = `${new URL(env.SITE_URL).origin}/.well-known/oauth-protected-resource`;
-          return json({ error: "unauthorized" }, 401, {
-            ...CORS,
-            "www-authenticate": `Bearer resource_metadata="${meta}", error="invalid_token"`,
-          });
+          // can’t hand-paste a token (Claude.ai, ChatGPT, VS Code) never start the flow.
+          const meta = `${siteOrigin(env)}/.well-known/oauth-protected-resource`;
+          return json(
+            { error: "unauthorized" },
+            401,
+            config.mcpOAuth === "on"
+              ? { ...CORS, "www-authenticate": `Bearer resource_metadata="${meta}", error="invalid_token"` }
+              : CORS,
+          );
         }
         return handleMcp(req, env, userId);
       }
@@ -215,10 +232,10 @@ export default {
       return isMachinePath(pathname)
         ? json({ error: "not found" }, 404)
         : html(notFoundPage(), 404, NO_STORE);
-    } catch (err) {
-      // Same split for unexpected failures: API/MCP callers get JSON + detail, humans get
-      // a readable page (no internal detail leaked to the browser).
-      if (isMachinePath(pathname)) return json({ error: "internal error", detail: String(err) }, 500);
+    } catch {
+      // Same split for unexpected failures: callers get a stable machine-facing error and
+      // humans get a readable page. Internal exception text never crosses the boundary.
+      if (isMachinePath(pathname)) return json({ error: "internal error", detail: "request failed" }, 500);
       return html(serverErrorPage(), 500, NO_STORE);
     }
   },
@@ -279,7 +296,11 @@ async function handleApi(req: Request, env: Env, url: URL, userId: number): Prom
       return a ? json(a) : json({ error: "not found" }, 404);
     }
     if (req.method === "PATCH") {
-      const patch = await req.json().catch(() => null);
+      const parsed = await readJsonBody(req);
+      if (!parsed.ok) {
+        return json({ error: parsed.reason === "too_large" ? "request body too large" : "invalid json body" }, parsed.reason === "too_large" ? 413 : 400);
+      }
+      const patch = parsed.value;
       if (!patch || typeof patch !== "object") return json({ error: "invalid json body" }, 400);
       const err = validateInput(patch, false);
       if (err) return json({ error: err }, 400);
@@ -305,7 +326,11 @@ async function handleApi(req: Request, env: Env, url: URL, userId: number): Prom
       return json({ achievements: items });
     }
     if (req.method === "POST") {
-      const body = await req.json().catch(() => null);
+      const parsed = await readJsonBody(req);
+      if (!parsed.ok) {
+        return json({ error: parsed.reason === "too_large" ? "request body too large" : "invalid json body" }, parsed.reason === "too_large" ? 413 : 400);
+      }
+      const body = parsed.value;
       if (!body || typeof body !== "object") return json({ error: "invalid json body" }, 400);
       const err = validateInput(body, true);
       if (err) return json({ error: err }, 400);

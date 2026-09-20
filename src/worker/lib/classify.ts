@@ -1,4 +1,5 @@
 import type { Env, Kind } from "../types";
+import { runtimeConfig } from "./runtime";
 
 // Work-vs-not classification for achievements. brag-tracker is a professional log, so a
 // "ran my first marathon" (personal win) or "felt burned out today" (diary) must not land
@@ -43,7 +44,8 @@ function heuristicKind(text: string): Kind {
 // --- Tier 1: Workers AI ------------------------------------------------------
 
 async function aiKind(env: Env, text: string): Promise<Kind | null> {
-  if (!env.AI) return null;
+  const config = runtimeConfig(env);
+  if (!env.AI || config.classifierProvider === "heuristic" || config.networkMode === "offline") return null;
   try {
     const res = (await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
       messages: [

@@ -1,5 +1,6 @@
 import type { Env } from "../../types";
 import { CORS, json } from "../http";
+import { INPUT_LIMITS, hasAcceptableLength, readJsonBody } from "../limits";
 import { createClient } from "./store";
 
 // Dynamic Client Registration (RFC 7591). MCP clients that have never seen this server
@@ -27,9 +28,18 @@ function validRedirectUri(uri: string): boolean {
 export async function handleRegister(req: Request, env: Env): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405, CORS);
 
-  const body = (await req.json().catch(() => null)) as { redirect_uris?: unknown; client_name?: unknown } | null;
+  const parsed = await readJsonBody<{ redirect_uris?: unknown; client_name?: unknown } | null>(req);
+  if (!parsed.ok) {
+    return json({ error: parsed.reason === "too_large" ? "invalid_client_metadata" : "invalid_client_metadata" }, 400, CORS);
+  }
+  const body = parsed.value;
   const uris = body?.redirect_uris;
-  if (!Array.isArray(uris) || uris.length === 0 || !uris.every((u) => typeof u === "string" && validRedirectUri(u))) {
+  if (
+    !Array.isArray(uris) ||
+    uris.length === 0 ||
+    uris.length > 10 ||
+    !uris.every((u) => hasAcceptableLength(u, INPUT_LIMITS.redirectUriChars) && validRedirectUri(u))
+  ) {
     return json(
       { error: "invalid_redirect_uri", error_description: "redirect_uris must be a non-empty array of https, loopback-http, or custom-scheme URIs" },
       400,
@@ -37,7 +47,11 @@ export async function handleRegister(req: Request, env: Env): Promise<Response> 
     );
   }
 
-  const clientName = typeof body?.client_name === "string" ? body.client_name.slice(0, 200) : "";
+  const clientNameValue = body?.client_name;
+  if (clientNameValue !== undefined && !hasAcceptableLength(clientNameValue, INPUT_LIMITS.clientNameChars)) {
+    return json({ error: "invalid_client_metadata" }, 400, CORS);
+  }
+  const clientName = clientNameValue ?? "";
   const client = await createClient(env, clientName, uris as string[]);
 
   // RFC 7591 registration response. token_endpoint_auth_method "none" == public client.

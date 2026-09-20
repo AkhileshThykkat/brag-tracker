@@ -1,5 +1,6 @@
 import type { AchievementInput, Env } from "../types";
-import { CORS, json } from "./http";
+import { CORS, json, secureHeaders } from "./http";
+import { INPUT_LIMITS, hasAcceptableLength, readBodyText } from "./limits";
 import {
   deleteAchievement,
   getManyAchievements,
@@ -142,6 +143,20 @@ function errorResult(text: string) {
 // Run a single tool call for this user. Returns an MCP tool result object.
 async function callTool(env: Env, userId: number, name: string, args: any): Promise<any> {
   args = args ?? {};
+  if (!args || typeof args !== "object" || Array.isArray(args)) return errorResult("Invalid arguments");
+  for (const field of ["project", "skill", "status"] as const) {
+    if (args[field] !== undefined && !hasAcceptableLength(args[field], INPUT_LIMITS.filterChars)) {
+      return errorResult(`${field} is invalid or too long`);
+    }
+  }
+  if (args.ids !== undefined) {
+    if (!Array.isArray(args.ids) || args.ids.length > INPUT_LIMITS.ids || args.ids.some((id: unknown) => typeof id !== "number" || !Number.isInteger(id) || id < 1)) {
+      return errorResult("ids must be a list of positive integers within the request limit");
+    }
+  }
+  if (args.format !== undefined && args.format !== "resume" && args.format !== "linkedin") {
+    return errorResult("format must be resume or linkedin");
+  }
   switch (name) {
     case "log_achievement": {
       const err = validateInput(args, true);
@@ -223,8 +238,8 @@ async function handleRpc(env: Env, userId: number, msg: any): Promise<any | null
       default:
         return isNotification ? null : fail(-32601, `Method not found: ${method}`);
     }
-  } catch (err) {
-    return isNotification ? null : fail(-32603, `Internal error: ${String(err)}`);
+  } catch {
+    return isNotification ? null : fail(-32603, "Internal error");
   }
 }
 
@@ -243,7 +258,15 @@ export async function handleMcp(req: Request, env: Env, userId: number): Promise
   // (and health checks) send an empty POST before the real `initialize`; answering that
   // with a clear JSON-RPC error — not a bare 400 — is what fixes the intermittent 400 seen
   // on first connect.
-  const raw = await req.text();
+  const bodyRead = await readBodyText(req, INPUT_LIMITS.mcpBodyBytes);
+  if (!bodyRead.ok) {
+    return json(
+      { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request body too large" } },
+      413,
+      CORS,
+    );
+  }
+  const raw = bodyRead.text;
   if (raw.trim() === "") {
     return json(
       { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Empty request body; expected a JSON-RPC message" } },
@@ -260,12 +283,19 @@ export async function handleMcp(req: Request, env: Env, userId: number): Promise
 
   // Support JSON-RPC batch (array) and single message.
   if (Array.isArray(body)) {
+    if (body.length > INPUT_LIMITS.mcpBatchItems) {
+      return json(
+        { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Batch request is too large" } },
+        400,
+        CORS,
+      );
+    }
     const responses = (await Promise.all(body.map((m) => handleRpc(env, userId, m)))).filter((r) => r !== null);
-    if (responses.length === 0) return new Response(null, { status: 202, headers: CORS });
+    if (responses.length === 0) return new Response(null, { status: 202, headers: secureHeaders(CORS) });
     return json(responses, 200, CORS);
   }
 
   const response = await handleRpc(env, userId, body);
-  if (response === null) return new Response(null, { status: 202, headers: CORS });
+  if (response === null) return new Response(null, { status: 202, headers: secureHeaders(CORS) });
   return json(response, 200, CORS);
 }

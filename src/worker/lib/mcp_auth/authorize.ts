@@ -1,5 +1,6 @@
 import type { Env } from "../../types";
 import { html, redirect } from "../http";
+import { readBodyText } from "../limits";
 import { browserIdentity } from "../auth";
 import { startGoogleLogin } from "../oauth";
 import { ensureUser } from "../users";
@@ -106,9 +107,9 @@ async function authorizeGet(req: Request, env: Env): Promise<Response> {
 }
 
 async function authorizePost(req: Request, env: Env): Promise<Response> {
-  const form = await req.formData();
-  const params = new URLSearchParams();
-  for (const [k, v] of form) params.set(k, String(v));
+  const body = await readBodyText(req);
+  if (!body.ok) return errorPage("The authorization request is too large.");
+  const params = new URLSearchParams(body.text);
   const r = readRequest(params);
 
   const client = await validateClient(env, r);

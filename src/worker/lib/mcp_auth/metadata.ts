@@ -1,4 +1,5 @@
 import type { Env } from "../../types";
+import { siteOrigin } from "../runtime";
 
 // Discovery documents that let ANY spec-compliant MCP client find and use this server
 // without a hand-pasted token:
@@ -6,7 +7,7 @@ import type { Env } from "../../types";
 //   - RFC 8414 authorization-server metadata (served at /.well-known/oauth-authorization-server)
 
 function origin(env: Env): string {
-  return new URL(env.SITE_URL).origin;
+  return siteOrigin(env);
 }
 
 const SCOPES = ["mcp"];

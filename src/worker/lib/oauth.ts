@@ -1,5 +1,7 @@
 import { Google, generateState, generateCodeVerifier, decodeIdToken } from "arctic";
 import type { Env } from "../types";
+import { secureHeaders } from "./http";
+import { runtimeConfig } from "./runtime";
 import { createSessionToken, readCookie, sessionCookie } from "./session";
 
 // In-worker Google OAuth (authorization-code + PKCE), mirroring PersonalBlog-CMS. No
@@ -21,7 +23,7 @@ interface GoogleIdClaims {
 }
 
 function google(env: Env): Google {
-  return new Google(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, `${env.SITE_URL}/auth/callback`);
+  return new Google(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, `${runtimeConfig(env).siteUrl}/auth/callback`);
 }
 
 function cookie(name: string, value: string, maxAge: number, secure: boolean): string {
@@ -41,7 +43,7 @@ function safeReturnTo(returnTo: string | undefined): string | null {
 // `returnTo` (optional) is where to land after login instead of the dashboard — used by
 // the MCP authorization bridge to resume /oauth/authorize.
 export function startGoogleLogin(env: Env, returnTo?: string): Response {
-  const secure = env.SITE_URL.startsWith("https://");
+  const secure = runtimeConfig(env).siteUrl.startsWith("https://");
   const state = generateState();
   const verifier = generateCodeVerifier();
   const url = google(env).createAuthorizationURL(state, verifier, ["openid", "profile", "email"]);
@@ -54,13 +56,13 @@ export function startGoogleLogin(env: Env, returnTo?: string): Response {
   h.append("Set-Cookie", cookie(VERIFIER_COOKIE, verifier, 600, secure));
   const dest = safeReturnTo(returnTo);
   if (dest) h.append("Set-Cookie", cookie(RETURN_COOKIE, encodeURIComponent(dest), 600, secure));
-  return new Response(null, { status: 302, headers: h });
+  return new Response(null, { status: 302, headers: secureHeaders(h) });
 }
 
 // Handle Google's redirect: validate state, exchange the code, trust the email only if
 // Google marks it verified, then mint the session cookie and land on the dashboard.
 export async function handleGoogleCallback(req: Request, env: Env): Promise<Response> {
-  const secure = env.SITE_URL.startsWith("https://");
+  const secure = runtimeConfig(env).siteUrl.startsWith("https://");
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
@@ -77,7 +79,7 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
 
   if (!code || !state || !storedState || !verifier || state !== storedState) {
     h.set("content-type", "text/plain; charset=utf-8");
-    return new Response("OAuth state error. Try signing in again.", { status: 400, headers: h });
+    return new Response("OAuth state error. Try signing in again.", { status: 400, headers: secureHeaders(h) });
   }
 
   let claims: GoogleIdClaims;
@@ -86,12 +88,12 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
     claims = decodeIdToken(tokens.idToken()) as GoogleIdClaims;
   } catch {
     h.set("content-type", "text/plain; charset=utf-8");
-    return new Response("Failed to validate Google login.", { status: 400, headers: h });
+    return new Response("Failed to validate Google login.", { status: 400, headers: secureHeaders(h) });
   }
 
   if (!claims.email || claims.email_verified !== true) {
     h.set("content-type", "text/plain; charset=utf-8");
-    return new Response("Google account email is not verified.", { status: 403, headers: h });
+    return new Response("Google account email is not verified.", { status: 403, headers: secureHeaders(h) });
   }
 
   const token = await createSessionToken(
@@ -101,5 +103,5 @@ export async function handleGoogleCallback(req: Request, env: Env): Promise<Resp
   h.append("Set-Cookie", sessionCookie(token, secure));
   // Resume the MCP authorization request if we came from it; else land on the dashboard.
   h.set("location", returnTo ?? "/dashboard");
-  return new Response(null, { status: 302, headers: h });
+  return new Response(null, { status: 302, headers: secureHeaders(h) });
 }

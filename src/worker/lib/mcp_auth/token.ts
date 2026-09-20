@@ -1,5 +1,6 @@
 import type { Env } from "../../types";
 import { CORS, json } from "../http";
+import { readJsonBody } from "../limits";
 import { isUserBlocked } from "../users";
 import { ACCESS_TTL, mintAccessToken } from "./access_token";
 import { sha256Base64Url, randomToken } from "./crypto";
@@ -26,7 +27,8 @@ function now(): number {
 async function readParams(req: Request): Promise<URLSearchParams> {
   const ct = req.headers.get("content-type") ?? "";
   if (ct.includes("application/json")) {
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+    const parsed = await readJsonBody<Record<string, unknown>>(req);
+    const body = parsed.ok ? parsed.value : {};
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(body)) if (v != null) p.set(k, String(v));
     return p;

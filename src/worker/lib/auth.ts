@@ -67,7 +67,7 @@ export async function identify(req: Request, env: Env): Promise<Identity | null>
   const session = await getSession(req, env.JWT_SECRET);
   const email = (session?.email?.toLowerCase() ?? null) ?? devEmail(env);
   if (email) {
-    const isAdmin = email === env.ADMIN_EMAIL.trim().toLowerCase();
+    const isAdmin = email === (env.ADMIN_EMAIL ?? "").trim().toLowerCase();
     const name = isAdmin ? "Admin" : email.split("@")[0];
     const { id, blocked } = await ensureUser(env, email, name);
     // The admin can never be blocked out of their own app.

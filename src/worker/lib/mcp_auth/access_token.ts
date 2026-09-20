@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { Env } from "../../types";
+import { siteOrigin } from "../runtime";
 
 // MCP access token: a short-lived JWT signed HS256 with the same JWT_SECRET as the
 // dashboard session. Stateless, so the hot /mcp path validates it with no D1 read.
@@ -17,7 +18,7 @@ function key(secret: string): Uint8Array {
 }
 
 function origin(env: Env): string {
-  return new URL(env.SITE_URL).origin;
+  return siteOrigin(env);
 }
 
 // The canonical resource identifier this token is bound to (and the value advertised in

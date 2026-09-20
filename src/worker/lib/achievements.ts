@@ -1,4 +1,5 @@
 import type { Achievement, AchievementInput, Env, Kind } from "../types";
+import { INPUT_LIMITS, hasAcceptableLength, isHttpUrl } from "./limits";
 
 const VALID_STATUS = new Set(["shipped", "in-progress", "prototype"]);
 
@@ -48,18 +49,52 @@ function rowToAchievement(row: Row): Achievement {
 
 // Returns an error string, or null when valid.
 export function validateInput(input: Partial<AchievementInput>, requireCore: boolean): string | null {
-  if (requireCore) {
-    if (!input.title?.trim()) return "title is required";
-    if (!input.summary?.trim()) return "summary is required";
+  const values = input as Record<string, unknown>;
+  const stringFields: Array<[keyof AchievementInput, number]> = [
+    ["title", INPUT_LIMITS.titleChars],
+    ["summary", INPUT_LIMITS.summaryChars],
+    ["what_i_did", INPUT_LIMITS.detailChars],
+    ["impact", INPUT_LIMITS.detailChars],
+    ["complexity", INPUT_LIMITS.complexityChars],
+    ["project", INPUT_LIMITS.projectChars],
+    ["status", INPUT_LIMITS.statusChars],
+    ["occurred_on", 10],
+  ];
+  for (const [field, maxChars] of stringFields) {
+    const value = values[field];
+    if (value === undefined) continue;
+    if (typeof value !== "string") return `${field} must be a string`;
+    if (!hasAcceptableLength(value, maxChars)) return `${field} is too long`;
   }
-  if (input.status !== undefined && !VALID_STATUS.has(input.status)) {
+
+  if (requireCore) {
+    if (typeof values.title !== "string" || !values.title.trim()) return "title is required";
+    if (typeof values.summary !== "string" || !values.summary.trim()) return "summary is required";
+  }
+  if (typeof input.status === "string" && !VALID_STATUS.has(input.status)) {
     return `status must be one of ${[...VALID_STATUS].join(", ")}`;
   }
-  if (input.occurred_on !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(input.occurred_on)) {
+  if (typeof input.occurred_on === "string" && !/^\d{4}-\d{2}-\d{2}$/.test(input.occurred_on)) {
     return "occurred_on must be YYYY-MM-DD";
   }
-  if (input.skills !== undefined && !Array.isArray(input.skills)) return "skills must be an array";
-  if (input.links !== undefined && !Array.isArray(input.links)) return "links must be an array";
+  if (input.skills !== undefined) {
+    if (!Array.isArray(input.skills)) return "skills must be an array";
+    if (input.skills.length > INPUT_LIMITS.maxSkills) return `skills must contain at most ${INPUT_LIMITS.maxSkills} items`;
+    if (input.skills.some((skill) => !hasAcceptableLength(skill, INPUT_LIMITS.skillChars))) {
+      return `each skill must be a string of at most ${INPUT_LIMITS.skillChars} characters`;
+    }
+  }
+  if (input.links !== undefined) {
+    if (!Array.isArray(input.links)) return "links must be an array";
+    if (input.links.length > INPUT_LIMITS.maxLinks) return `links must contain at most ${INPUT_LIMITS.maxLinks} items`;
+    for (const link of input.links) {
+      if (!link || typeof link !== "object") return "each link must have a label and URL";
+      if (!hasAcceptableLength(link.label, INPUT_LIMITS.linkLabelChars)) return "link labels are invalid or too long";
+      if (!hasAcceptableLength(link.url, INPUT_LIMITS.linkUrlChars) || !isHttpUrl(link.url)) {
+        return "links must use absolute http or https URLs without embedded credentials";
+      }
+    }
+  }
   return null;
 }
 

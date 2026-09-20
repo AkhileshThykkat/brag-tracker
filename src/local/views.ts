@@ -1,0 +1,345 @@
+import type { Achievement, AchievementStatus, LocalUser } from "./types.ts";
+
+export interface DashboardFilters {
+  query?: string;
+  project?: string;
+  skill?: string;
+  status?: AchievementStatus;
+}
+
+export interface DashboardViewModel {
+  achievements: Achievement[];
+  allAchievements: Achievement[];
+  filters: DashboardFilters;
+  projects: string[];
+  skills: string[];
+  notice?: string;
+  error?: string;
+}
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+}
+
+function safeHref(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed, "http://bragger.local");
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return trimmed;
+  } catch {
+    return null;
+  }
+}
+
+function selected(value: string | undefined, expected: string): string {
+  return value === expected ? " selected" : "";
+}
+
+function checked(value: boolean): string {
+  return value ? " checked" : "";
+}
+
+function inputValue(value: unknown): string {
+  return escapeHtml(value ?? "");
+}
+
+function noticeText(notice: string | undefined): string {
+  const messages: Record<string, string> = {
+    created: "Achievement saved.",
+    updated: "Achievement updated.",
+    deleted: "Achievement deleted.",
+  };
+  return notice && messages[notice] ? `<p class="notice" role="status">${messages[notice]}</p>` : "";
+}
+
+const THEME_BOOTSTRAP = `<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("bragger.theme");
+    var theme = saved === "light" || saved === "dark" || saved === "system" ? saved : "system";
+    document.documentElement.dataset.theme = theme;
+  } catch (_) {
+    document.documentElement.dataset.theme = "system";
+  }
+}());
+</script>`;
+
+const UI_SCRIPT = `<script>
+(function () {
+  var root = document.documentElement;
+  var control = document.querySelector("[data-theme-control]");
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    try { localStorage.setItem("bragger.theme", theme); } catch (_) {}
+  }
+  if (control) {
+    control.value = root.dataset.theme || "system";
+    control.addEventListener("change", function () { setTheme(control.value); });
+  }
+
+  function parseForm(form) {
+    var data = new FormData(form);
+    var value = function (name) { return String(data.get(name) || "").trim(); };
+    var skills = value("skills").split(",").map(function (item) { return item.trim(); }).filter(Boolean);
+    var links = value("links").split("\\n").map(function (line) {
+      var parts = line.split("|");
+      return { label: (parts.shift() || "Link").trim(), url: parts.join("|").trim() };
+    }).filter(function (link) { return link.url; });
+    var payload = {
+      title: value("title"),
+      summary: value("summary"),
+      what_i_did: value("what_i_did"),
+      impact: value("impact"),
+      skills: skills,
+      complexity: value("complexity"),
+      project: value("project"),
+      links: links,
+      status: value("status") || "shipped",
+      occurred_on: value("occurred_on")
+    };
+    if (!payload.occurred_on) delete payload.occurred_on;
+    return payload;
+  }
+
+  document.querySelectorAll("form[data-async]").forEach(function (form) {
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var status = form.querySelector("[data-form-status]");
+      if (status) status.textContent = "Saving…";
+      try {
+        var method = form.dataset.method || "POST";
+        var options = { method: method, headers: { "content-type": "application/json" } };
+        if (method !== "DELETE") options.body = JSON.stringify(parseForm(form));
+        var response = await fetch(form.dataset.api || form.action, options);
+        var body = await response.json().catch(function () { return {}; });
+        if (!response.ok) throw new Error(body.error || "The change could not be saved.");
+        window.location.reload();
+      } catch (error) {
+        if (status) status.textContent = error instanceof Error ? error.message : "The change could not be saved.";
+      }
+    });
+  });
+}());
+</script>`;
+
+const STYLES = `<style>
+:root {
+  color-scheme: light;
+  --paper: #f5f0e7;
+  --paper-deep: #e9e0d2;
+  --ink: #25221e;
+  --muted: #756d63;
+  --rule: #d8ccbc;
+  --accent: #b44b2d;
+  --accent-deep: #87351f;
+  --accent-wash: #f1d6c8;
+  --panel: rgba(255, 252, 246, .76);
+  --danger: #9a2f2f;
+  --focus: #1d6f71;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #201d1a;
+  --paper-deep: #2b2621;
+  --ink: #f4eee4;
+  --muted: #b8aa9b;
+  --rule: #51463d;
+  --accent: #e07853;
+  --accent-deep: #ffb196;
+  --accent-wash: #4a2e25;
+  --panel: rgba(43, 38, 33, .86);
+  --danger: #ff8b80;
+  --focus: #72d7d4;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    --paper: #201d1a;
+    --paper-deep: #2b2621;
+    --ink: #f4eee4;
+    --muted: #b8aa9b;
+    --rule: #51463d;
+    --accent: #e07853;
+    --accent-deep: #ffb196;
+    --accent-wash: #4a2e25;
+    --panel: rgba(43, 38, 33, .86);
+    --danger: #ff8b80;
+    --focus: #72d7d4;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); line-height: 1.55; }
+body::before { content: ""; display: block; height: 7px; background: var(--accent); }
+a { color: var(--accent-deep); }
+a:hover { color: var(--accent); }
+button, input, textarea, select { font: inherit; }
+button, .button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 27px 0 25px; border-bottom: 1px solid var(--rule); }
+.wordmark { color: var(--ink); text-decoration: none; font: 700 .82rem/1 ui-monospace, SFMono-Regular, monospace; letter-spacing: .12em; }
+.wordmark span { color: var(--accent); }
+.header-actions { display: flex; align-items: center; gap: 14px; }
+.theme-control { display: flex; align-items: center; gap: 8px; color: var(--muted); font: .72rem/1 ui-monospace, SFMono-Regular, monospace; }
+.theme-control select { border: 1px solid var(--rule); border-radius: 3px; padding: 7px 26px 7px 9px; background: var(--panel); color: var(--ink); }
+.quiet-button, .button { border: 1px solid var(--rule); border-radius: 3px; padding: 10px 14px; background: var(--panel); color: var(--ink); text-decoration: none; }
+.quiet-button:hover, .button:hover { border-color: var(--accent); color: var(--accent-deep); }
+.button.primary { border-color: var(--accent); background: var(--accent); color: #fffaf3; }
+.button.primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); color: #fffaf3; }
+.button.danger { color: var(--danger); }
+.main { padding: 58px 0 90px; }
+.eyebrow { margin: 0 0 12px; color: var(--accent); font: 700 .74rem/1.2 ui-monospace, SFMono-Regular, monospace; letter-spacing: .1em; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { max-width: 780px; margin-bottom: 22px; font: 500 clamp(2.6rem, 7vw, 5.8rem)/.96 Georgia, "Times New Roman", serif; letter-spacing: -.055em; }
+h2 { margin-bottom: 10px; font: 600 clamp(1.4rem, 3vw, 2rem)/1.1 Georgia, "Times New Roman", serif; }
+h3 { margin-bottom: 8px; font-size: 1.05rem; }
+.lede { max-width: 610px; color: var(--muted); font-size: 1.12rem; }
+.panel { border: 1px solid var(--rule); background: var(--panel); }
+.narrow { width: min(580px, 100%); }
+.form-panel { padding: clamp(24px, 5vw, 48px); }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }
+.field { display: grid; gap: 7px; }
+.field.full { grid-column: 1 / -1; }
+.field label { color: var(--muted); font: 700 .73rem/1.2 ui-monospace, SFMono-Regular, monospace; }
+.field input, .field textarea, .field select, .filter input, .filter select { width: 100%; border: 1px solid var(--rule); border-radius: 2px; padding: 11px 12px; background: var(--paper); color: var(--ink); }
+.field textarea { min-height: 100px; resize: vertical; }
+.help { color: var(--muted); font-size: .86rem; }
+.form-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.error { margin: 0 0 20px; border-left: 4px solid var(--danger); padding: 12px 14px; background: var(--accent-wash); color: var(--danger); }
+.notice { border-left: 4px solid var(--accent); padding: 12px 14px; background: var(--accent-wash); }
+.dashboard-intro { display: flex; justify-content: space-between; align-items: end; gap: 28px; margin-bottom: 42px; }
+.dashboard-intro h1 { margin-bottom: 12px; }
+.dashboard-intro .lede { margin-bottom: 0; }
+.stats { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.stat-number { font: 500 3rem/.9 Georgia, serif; color: var(--accent); }
+.stat-label { color: var(--muted); font: .7rem ui-monospace, SFMono-Regular, monospace; }
+.filters { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(130px, 1fr)) auto; gap: 10px; align-items: end; margin-bottom: 26px; padding-bottom: 24px; border-bottom: 1px solid var(--rule); }
+.filter { display: grid; gap: 6px; }
+.filter label { color: var(--muted); font: .68rem ui-monospace, SFMono-Regular, monospace; }
+.filter-actions { display: flex; gap: 8px; }
+.section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin: 30px 0 10px; }
+.section-heading h2 { margin: 0; }
+.section-heading p { color: var(--muted); font-size: .88rem; }
+.achievement-list { border-top: 1px solid var(--rule); }
+.achievement { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 18px; padding: 25px 0 27px; border-bottom: 1px solid var(--rule); }
+.achievement-index { color: var(--accent); font: .76rem ui-monospace, SFMono-Regular, monospace; padding-top: 5px; }
+.achievement-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 15px; margin-bottom: 9px; color: var(--muted); font: .72rem ui-monospace, SFMono-Regular, monospace; }
+.status { color: var(--accent-deep); }
+.achievement h3 { font: 600 clamp(1.2rem, 2.5vw, 1.65rem)/1.15 Georgia, serif; }
+.achievement-summary { max-width: 720px; margin-bottom: 13px; font-size: 1.02rem; }
+.achievement-detail { color: var(--muted); max-width: 720px; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 15px 0 0; padding: 0; list-style: none; }
+.tag { border: 1px solid var(--rule); border-radius: 999px; padding: 3px 9px; color: var(--muted); font-size: .76rem; }
+.achievement-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; font-size: .88rem; }
+.edit-details { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 15px; }
+.edit-details summary { color: var(--accent-deep); cursor: pointer; font: .74rem ui-monospace, SFMono-Regular, monospace; }
+.edit-details form { margin-top: 18px; }
+.empty { border: 1px dashed var(--rule); padding: 38px 25px; color: var(--muted); }
+.empty strong { display: block; margin-bottom: 6px; color: var(--ink); font: 600 1.25rem Georgia, serif; }
+.token-box { overflow-wrap: anywhere; margin: 20px 0; border: 1px solid var(--rule); padding: 17px; background: var(--paper); color: var(--accent-deep); font: .87rem/1.5 ui-monospace, SFMono-Regular, monospace; }
+.footer { padding: 20px 0 38px; color: var(--muted); font: .72rem ui-monospace, SFMono-Regular, monospace; }
+@media (max-width: 820px) {
+  .dashboard-intro { display: block; }
+  .stats { margin-top: 25px; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter:first-child { grid-column: 1 / -1; }
+  .filter-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .shell { width: min(100% - 28px, 1120px); }
+  .site-header { align-items: flex-start; }
+  .header-actions { align-items: flex-end; flex-direction: column; gap: 10px; }
+  .main { padding-top: 42px; }
+  .form-grid, .filters { grid-template-columns: 1fr; }
+  .filter:first-child, .filter-actions { grid-column: auto; }
+  .achievement { grid-template-columns: 38px minmax(0, 1fr); gap: 10px; }
+  h1 { font-size: 3.25rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>`;
+
+function documentPage(title: string, content: string, options: { scripts?: boolean } = {}): string {
+  return `<!doctype html>
+<html lang="en" data-theme="system">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark"><title>${escapeHtml(title)} · Bragger local</title>${THEME_BOOTSTRAP}${STYLES}</head>
+<body><div class="shell">${content}</div>${options.scripts === false ? "" : UI_SCRIPT}</body>
+</html>`;
+}
+
+function header(options: { authenticated?: boolean }): string {
+  return `<header class="site-header"><a class="wordmark" href="/">BRAGGER <span>/ LOCAL</span></a>
+<div class="header-actions"><label class="theme-control" for="theme-control">Theme
+<select id="theme-control" data-theme-control aria-label="Color theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+${options.authenticated ? `<form method="post" action="/logout"><button class="quiet-button" type="submit">Log out</button></form>` : ""}</div></header>`;
+}
+
+function field(label: string, name: string, value: string, options: { type?: string; required?: boolean; placeholder?: string; help?: string; id?: string } = {}): string {
+  const type = options.type ?? "text";
+  const id = options.id ?? name;
+  const required = options.required ? " required" : "";
+  const help = options.help ? `<span class="help" id="help-${escapeHtml(id)}">${escapeHtml(options.help)}</span>` : "";
+  return `<div class="field"><label for="${escapeHtml(id)}">${escapeHtml(label)}</label><input id="${escapeHtml(id)}" name="${escapeHtml(name)}" type="${escapeHtml(type)}" value="${inputValue(value)}"${required}${options.placeholder ? ` placeholder="${inputValue(options.placeholder)}"` : ""}${options.help ? ` aria-describedby="help-${escapeHtml(id)}"` : ""}>${help}</div>`;
+}
+
+export function renderSetupPage(error?: string): string {
+  const content = `${header({})}<main class="main"><div class="narrow"><p class="eyebrow">LOCAL / FIRST RUN</p><h1>Keep the record close.</h1><p class="lede">Create the local owner for this Bragger instance. SQLite stays on this machine and the runtime makes no outbound network requests.</p><section class="panel form-panel" aria-labelledby="setup-heading"><h2 id="setup-heading">Create owner</h2>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}<form method="post" action="/setup"><div class="form-grid">${field("Name", "name", "", { required: true })}${field("Email", "email", "", { type: "email", required: true })}${field("Password", "password", "", { type: "password", required: true, help: "Use at least 12 characters." })}</div><div class="form-actions"><button class="button primary" type="submit">Create local owner</button></div></form></section></div></main><footer class="footer">Offline by default · your database stays where you run it.</footer>`;
+  return documentPage("Create local owner", content);
+}
+
+export function renderLoginPage(error?: string): string {
+  const content = `${header({})}<main class="main"><div class="narrow"><p class="eyebrow">LOCAL / SIGN IN</p><h1>Welcome back to the log.</h1><p class="lede">Sign in to review and shape the achievements stored on this machine.</p><section class="panel form-panel" aria-labelledby="login-heading"><h2 id="login-heading">Sign in</h2>${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}<form method="post" action="/login"><div class="form-grid">${field("Email", "email", "", { type: "email", required: true })}${field("Password", "password", "", { type: "password", required: true })}</div><div class="form-actions"><button class="button primary" type="submit">Sign in</button></div></form></section></div></main><footer class="footer">Offline by default · no Google account required.</footer>`;
+  return documentPage("Sign in", content);
+}
+
+export function renderTokenPage(user: LocalUser, apiToken: string): string {
+  const content = `${header({})}<main class="main"><div class="narrow"><p class="eyebrow">LOCAL / READY</p><h1>Your private log is ready.</h1><p class="lede">Welcome, ${escapeHtml(user.name)}. Save this token now if you want an MCP client or script to write to this instance.</p><section class="panel form-panel" aria-labelledby="token-heading"><h2 id="token-heading">Your API token</h2><p class="help">This token is shown once. It is not stored in readable form.</p><div class="token-box" tabindex="0">${escapeHtml(apiToken)}</div><p class="help">Use it as <code>Authorization: Bearer ${escapeHtml(apiToken)}</code>.</p><div class="form-actions"><a class="button primary" href="/">Open dashboard</a></div></section></div></main><footer class="footer">Offline by default · ${escapeHtml(user.email)}</footer>`;
+  return documentPage("Local owner ready", content);
+}
+
+function renderLinks(achievement: Achievement): string {
+  const links = achievement.links.map((link) => {
+    const href = safeHref(link.url);
+    return href
+      ? `<a href="${escapeHtml(href)}" rel="noreferrer noopener">${escapeHtml(link.label || link.url)}</a>`
+      : `<span title="Unsafe link omitted">${escapeHtml(link.label || link.url)}</span>`;
+  });
+  return links.length ? `<div class="achievement-links">${links.join("")}</div>` : "";
+}
+
+function editForm(achievement: Achievement): string {
+  const links = achievement.links.map((link) => `${link.label} | ${link.url}`).join("\n");
+  return `<details class="edit-details"><summary>Edit or delete this achievement</summary><form method="post" action="/achievements/${achievement.id}" data-async data-api="/api/achievements/${achievement.id}" data-method="PATCH"><div class="form-grid">${field("Title", "title", achievement.title, { required: true, id: `title-${achievement.id}` })}<div class="field"><label for="status-${achievement.id}">Status</label><select id="status-${achievement.id}" name="status"><option value="shipped"${selected(achievement.status, "shipped")}>Shipped</option><option value="in-progress"${selected(achievement.status, "in-progress")}>In progress</option><option value="prototype"${selected(achievement.status, "prototype")}>Prototype</option></select></div>${field("Project", "project", achievement.project, { id: `project-${achievement.id}` })}${field("Date", "occurred_on", achievement.occurred_on, { type: "date", id: `date-${achievement.id}` })}<div class="field full"><label for="summary-${achievement.id}">Summary</label><textarea id="summary-${achievement.id}" name="summary" required>${inputValue(achievement.summary)}</textarea></div><div class="field full"><label for="what-${achievement.id}">What I did</label><textarea id="what-${achievement.id}" name="what_i_did">${inputValue(achievement.what_i_did)}</textarea></div><div class="field full"><label for="impact-${achievement.id}">Impact</label><textarea id="impact-${achievement.id}" name="impact">${inputValue(achievement.impact)}</textarea></div>${field("Skills", "skills", achievement.skills.join(", "), { placeholder: "TypeScript, SQLite", id: `skills-${achievement.id}` })}${field("Complexity", "complexity", achievement.complexity, { id: `complexity-${achievement.id}` })}<div class="field full"><label for="links-${achievement.id}">Links</label><textarea id="links-${achievement.id}" name="links" placeholder="Repository | https://example.com">${inputValue(links)}</textarea><span class="help">One link per line, formatted as label | URL.</span></div></div><div class="form-actions"><button class="button primary" type="submit">Save changes</button><span class="help" data-form-status role="status"></span></div></form><form method="post" action="/achievements/${achievement.id}/delete" data-async data-api="/api/achievements/${achievement.id}" data-method="DELETE"><div class="form-actions"><button class="button danger" type="submit">Delete achievement</button><span class="help">This cannot be undone.</span></div></form></details>`;
+}
+
+function renderAchievement(achievement: Achievement, index: number): string {
+  const detail = achievement.what_i_did || achievement.impact ? `<p class="achievement-detail">${escapeHtml([achievement.what_i_did, achievement.impact].filter(Boolean).join(" "))}</p>` : "";
+  const tags = achievement.skills.length ? `<ul class="tag-list" aria-label="Skills">${achievement.skills.map((skill) => `<li class="tag">${escapeHtml(skill)}</li>`).join("")}</ul>` : "";
+  return `<article class="achievement"><div class="achievement-index" aria-hidden="true">${String(index + 1).padStart(2, "0")}</div><div><div class="achievement-meta"><span class="status">${escapeHtml(achievement.status)}</span><span>${escapeHtml(achievement.occurred_on)}</span>${achievement.project ? `<span>${escapeHtml(achievement.project)}</span>` : ""}</div><h3>${escapeHtml(achievement.title)}</h3><p class="achievement-summary">${escapeHtml(achievement.summary)}</p>${detail}${tags}${renderLinks(achievement)}${editForm(achievement)}</div></article>`;
+}
+
+function filterForm(filters: DashboardFilters, projects: string[], skills: string[]): string {
+  return `<form class="filters" method="get" action="/" role="search"><div class="filter"><label for="query">Find in your log</label><input id="query" name="q" type="search" value="${inputValue(filters.query)}" placeholder="Title or summary"></div><div class="filter"><label for="project">Project</label><select id="project" name="project"><option value="">All projects</option>${projects.map((project) => `<option value="${inputValue(project)}"${selected(filters.project, project)}>${escapeHtml(project)}</option>`).join("")}</select></div><div class="filter"><label for="skill">Skill</label><select id="skill" name="skill"><option value="">All skills</option>${skills.map((skill) => `<option value="${inputValue(skill)}"${selected(filters.skill, skill)}>${escapeHtml(skill)}</option>`).join("")}</select></div><div class="filter"><label for="status">Status</label><select id="status" name="status"><option value="">All statuses</option><option value="shipped"${selected(filters.status, "shipped")}>Shipped</option><option value="in-progress"${selected(filters.status, "in-progress")}>In progress</option><option value="prototype"${selected(filters.status, "prototype")}>Prototype</option></select></div><div class="filter-actions"><button class="button primary" type="submit">Filter</button><a class="button" href="/">Clear</a></div></form>`;
+}
+
+function newAchievementForm(): string {
+  return `<section class="panel form-panel" aria-labelledby="new-achievement-heading"><h2 id="new-achievement-heading">Add an achievement</h2><p class="help">Capture the useful detail while it is still fresh. Nothing leaves this instance.</p><form method="post" action="/achievements" data-async data-api="/api/achievements"><div class="form-grid">${field("Title", "title", "", { required: true, placeholder: "Shipped a safer release pipeline" })}${field("Project", "project", "", { placeholder: "Bragger" })}<div class="field full"><label for="new-summary">Summary</label><textarea id="new-summary" name="summary" required placeholder="What changed, in one resume-ready sentence?"></textarea></div><div class="field full"><label for="new-what">What I did</label><textarea id="new-what" name="what_i_did" placeholder="The technical work you owned"></textarea></div><div class="field full"><label for="new-impact">Impact</label><textarea id="new-impact" name="impact" placeholder="The outcome, metric, or change in confidence"></textarea></div>${field("Skills", "skills", "", { placeholder: "TypeScript, SQLite" })}<div class="field"><label for="new-status">Status</label><select id="new-status" name="status"><option value="shipped">Shipped</option><option value="in-progress">In progress</option><option value="prototype">Prototype</option></select></div>${field("Date", "occurred_on", new Date().toISOString().slice(0, 10), { type: "date" })}${field("Complexity", "complexity", "", { placeholder: "Why this was non-trivial" })}<div class="field full"><label for="new-links">Links</label><textarea id="new-links" name="links" placeholder="Repository | https://example.com"></textarea><span class="help">One link per line, formatted as label | URL.</span></div></div><div class="form-actions"><button class="button primary" type="submit">Save achievement</button><span class="help" data-form-status role="status"></span></div></form></section>`;
+}
+
+export function renderDashboard(model: DashboardViewModel): string {
+  const list = model.achievements.length
+    ? `<div class="achievement-list">${model.achievements.map(renderAchievement).join("")}</div>`
+    : `<div class="empty"><strong>Your log is quiet.</strong>Capture the first useful detail below, then let the record compound.</div>`;
+  const content = `${header({ authenticated: true })}<main class="main">${noticeText(model.notice)}${model.error ? `<p class="error" role="alert">${escapeHtml(model.error)}</p>` : ""}<section class="dashboard-intro"><div><p class="eyebrow">LOCAL / WORK LOG</p><h1>Work, kept as it happens.</h1><p class="lede">A private, searchable record of the decisions, releases, and hard-won details you will want later.</p></div><div class="stats"><span class="stat-number">${model.allAchievements.length}</span><span class="stat-label">ACHIEVEMENTS</span></div></section>${filterForm(model.filters, model.projects, model.skills)}<div class="section-heading"><h2>Achievement ledger</h2><p>${model.achievements.length} shown</p></div>${list}<div class="section-heading"><h2>Keep the trail warm</h2></div>${newAchievementForm()}</main><footer class="footer">SQLite local runtime · offline by default · <a href="/health">health</a> · <code>/mcp</code></footer>`;
+  return documentPage("Dashboard", content);
+}
