@@ -35,6 +35,7 @@ import {
   notFoundPage,
   personalPage,
   serverErrorPage,
+  selfHostPage,
 } from "./lib/views";
 
 // Authenticated pages must never be cached, otherwise the browser can re-serve them
@@ -158,6 +159,13 @@ export default {
         if (id.blocked) return html(blockedPage(id.email ?? "your account"), 403, NO_STORE);
         const items = await listAchievements(env, id.userId);
         return html(dashboardPage(items, { email: id.email, isAdmin: id.isAdmin }), 200, NO_STORE);
+      }
+
+      // Public self-hosting guide. It is served by the hosted Worker so the
+      // private source repository does not have to be public for installation docs.
+      if (pathname === "/self-host") {
+        const id = await identify(req, env);
+        return html(selfHostPage({ email: id?.email ?? null, isAdmin: id?.isAdmin ?? false }), 200, NO_STORE);
       }
 
       // --- Connect guide (PUBLIC): how to point an MCP agent at this server ---

@@ -98,6 +98,7 @@ tr.blocked td{opacity:.55}
 .lx-cta{padding:62px 0;border-top:1px solid var(--line);background:var(--panel)}
 .lx-cta h2{font-size:26px}
 .lx-cta p{color:var(--dim);max-width:46ch}
+.docs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}.docs-card{border:1px solid var(--line);padding:20px;background:color-mix(in srgb,var(--panel) 42%,transparent)}.docs-card h2{font-size:17px;margin-bottom:7px}.docs-card p,.docs-card li{font-size:13.5px;color:var(--dim)}.docs-card ol,.docs-card ul{padding-left:20px;margin-top:10px}.docs-card li+li{margin-top:7px}.codeblock{display:block;overflow:auto;margin-top:12px;padding:14px;background:var(--bg);border:1px solid var(--line);color:var(--text);font:12px/1.65 'SFMono-Regular',Consolas,monospace;white-space:pre}.docs-note{font-size:12px;color:var(--dim);margin-top:12px}.docs-note a{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:820px){
   .lx-grid{grid-template-columns:1fr;gap:28px}
   .lx-card{transform:none}
@@ -124,7 +125,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{font-family:'SFMono-Regular',Consolas,monospace;font-size:16px;margin-bottom:10px}
 textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 'SFMono-Regular',Consolas,monospace}
-@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}.theme-floating{right:14px;bottom:14px}}
+@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba,.docs-grid{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}.theme-floating{right:14px;bottom:14px}}
 `;
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
@@ -140,7 +141,7 @@ interface Ctx {
   isAdmin: boolean;
 }
 
-function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "connect"): string {
+function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "connect" | "selfhost"): string {
   const on = (k: string) => (active === k ? " on" : "");
   // /connect is reachable logged-out, so the nav has to work without an identity: show only
   // the public link + a sign-in, and hide the account-scoped links until there's a session.
@@ -149,10 +150,12 @@ function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "conne
     ? `<a href="/dashboard" class="${on("home")}">achievements</a>
        <a href="/personal" class="${on("notwork")}">not work</a>
        <a href="/connect" class="${on("connect")}">connect</a>
+       <a href="/self-host" class="${on("selfhost")}">self-host</a>
        <a href="/account" class="${on("account")}">account</a>
        ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
        <a href="/auth/logout">sign out</a>`
     : `<a href="/connect" class="${on("connect")}">connect</a>
+       <a href="/self-host" class="${on("selfhost")}">self-host</a>
        <a href="/dashboard">sign in</a>`;
   return `<div class="nav"><div class="in">
     <a href="/" class="brand mono" style="text-decoration:none;color:inherit">brag<span class="tick">·</span>tracker<span class="caret"></span></a>
@@ -464,6 +467,67 @@ async function copyUrl(){
   );
 }
 
+// Public installation guide. It lives in the hosted Worker so the source
+// repository can remain private while the self-hosting path stays discoverable.
+export function selfHostPage(ctx: Ctx): string {
+  return page(
+    "brag-tracker · self-host",
+    `${nav(ctx, "selfhost")}
+<div class="wrap">
+  <div class="ey">// self-host</div>
+  <h1>Keep the whole stack on your machine.</h1>
+  <div class="sub">Run Bragger with a local SQLite database and an offline-first MCP server. Your entries, credentials, and backups stay under your control.</div>
+
+  <div class="docs-grid">
+    <section class="docs-card">
+      <div class="section-tag">01 // install</div>
+      <h2>Start the published container</h2>
+      <p>Docker is the quickest path. The image includes the local dashboard, SQLite storage, MCP endpoint, review queue, and theme switcher.</p>
+      <pre class="codeblock">docker pull ghcr.io/akhileshthykkat/bragger:latest
+docker volume create bragger_data
+docker run -d --name bragger --restart unless-stopped -p 127.0.0.1:8787:8787 -v bragger_data:/data ghcr.io/akhileshthykkat/bragger:latest</pre>
+      <div class="docs-note">Keep the port bound to loopback unless you put the service behind an authenticated reverse proxy.</div>
+    </section>
+
+    <section class="docs-card">
+      <div class="section-tag">02 // first run</div>
+      <h2>Create your local owner</h2>
+      <p>Open the setup page once. The first owner receives the bearer token exactly once.</p>
+      <pre class="codeblock">open http://127.0.0.1:8787/setup
+curl http://127.0.0.1:8787/health</pre>
+      <div class="docs-note">The persistent database lives in the <span class="mono">bragger_data</span> Docker volume.</div>
+    </section>
+
+    <section class="docs-card">
+      <div class="section-tag">03 // connect</div>
+      <h2>Point your agent at MCP</h2>
+      <p>Use the token from setup to connect Claude Code, Cursor, VS Code, or another MCP client.</p>
+      <pre class="codeblock">claude mcp add --transport http bragger http://127.0.0.1:8787/mcp --scope user --header "Authorization: Bearer &lt;your token&gt;"</pre>
+      <div class="docs-note"><a href="/connect">See client-specific connection examples →</a></div>
+    </section>
+
+    <section class="docs-card">
+      <div class="section-tag">04 // operate</div>
+      <h2>Back up and upgrade safely</h2>
+      <ul>
+        <li>Keep the <span class="mono">bragger_data</span> volume in your normal backup system.</li>
+        <li>Pin a version tag for repeatable upgrades instead of using <span class="mono">latest</span>.</li>
+        <li>Run the service offline by default; outbound network access is not required.</li>
+        <li>Export your data before upgrades and keep a tested restore path.</li>
+      </ul>
+      <div class="docs-note">For Cloudflare Worker + D1, use a separate Worker name, database, and site URL from the hosted deployment.</div>
+    </section>
+  </div>
+
+  <div class="panel" style="margin-top:22px">
+    <div class="section-tag">// choose your deployment</div>
+    <h2 style="font-size:20px;margin-bottom:8px">Local Docker is the default.</h2>
+    <div class="note">Your self-hosted instance keeps the same MCP workflow while making storage and runtime ownership explicit.</div>
+  </div>
+</div>`,
+  );
+}
+
 export function accountPage(ctx: Ctx, opts: { newToken?: string } = {}): string {
   return page(
     "brag-tracker · account",
@@ -552,8 +616,8 @@ export function blockedPage(email: string): string {
 // so typing a URL after logout lands here (never silently re-auths via Google SSO).
 export function landingPage(signedIn = false): string {
   const navRight = signedIn
-    ? `<a href="/dashboard">dashboard</a><a href="/auth/logout">sign out</a>`
-    : `<a href="#how">how</a><a href="/auth/google">sign in</a>`;
+    ? `<a href="/dashboard">dashboard</a><a href="/self-host">self-host</a><a href="/auth/logout">sign out</a>`
+    : `<a href="#loop">how</a><a href="/self-host">self-host</a><a href="/auth/google">sign in</a>`;
   const primaryCta = signedIn
     ? `<a class="btn primary btn-lg" href="/dashboard">open dashboard</a>`
     : `<a class="btn primary btn-lg" href="/auth/google">sign in with Google</a>`;
@@ -654,6 +718,8 @@ export function landingPage(signedIn = false): string {
 
     <footer class="foot"><div class="in">
       <span>brag<span class="tick" style="color:var(--amber)">·</span>tracker</span>
+      <a href="/self-host">self-host</a>
+      <a href="/connect">connect</a>
       <span class="sp"></span>
     </div></footer>`,
   );
