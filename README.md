@@ -70,7 +70,7 @@ wrangler secret put ADMIN_EMAIL           # the Google email granted admin
 wrangler secret put GOOGLE_CLIENT_ID      # Google OAuth client id (shared with the blog)
 wrangler secret put GOOGLE_CLIENT_SECRET  # Google OAuth client secret
 wrangler secret put JWT_SECRET            # HS256 key for the session cookie (random)
-wrangler secret put SITE_URL              # https://bragtracker.akhileshthykkat.in
+wrangler secret put SITE_URL              # https://bragger.online
 ```
 
 For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` (gitignored). Locally, leave `GOOGLE_CLIENT_*` unset and set `DEV_EMAIL` — it stands in for the login so the dashboard is reachable without a real Google round-trip. `DEV_EMAIL` is ignored the moment `GOOGLE_CLIENT_ID` is set, so it can never become a production backdoor.
@@ -80,7 +80,7 @@ For local `wrangler dev`, copy `.dev.vars.example` to `.dev.vars` (gitignored). 
 The Worker runs the whole OAuth flow itself — no Cloudflare Access / Zero Trust.
 
 1. **Reuse the blog's Google OAuth client** (or create one in Google Cloud Console → *Credentials → OAuth client ID → Web application*). Add these **Authorized redirect URIs**:
-   - `https://bragtracker.akhileshthykkat.in/auth/callback`
+   - `https://bragger.online/auth/callback`
    - `http://localhost:8787/auth/callback` (local dev)
 2. Copy the **Client ID** + **Client Secret** → set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`. (The same Google client serves both apps; they only differ by redirect URI.)
 3. Set `JWT_SECRET` (any long random string), `SITE_URL`, `ADMIN_EMAIL`, `ADMIN_TOKEN`.
@@ -105,7 +105,7 @@ curl -X DELETE https://<worker>/admin/users/<id>         -H "Authorization: Bear
 **Where the server is:** the MCP endpoint is
 
 ```
-https://bragtracker.akhileshthykkat.in/mcp
+https://bragger.online/mcp
 ```
 
 (`https://<your-worker-domain>/mcp` for any other deployment). That single URL is all a

@@ -6,7 +6,7 @@
  * gets done. Talks to the Cloudflare Worker over HTTPS with a bearer token.
  *
  * Config (env vars, set in the Claude Code MCP config):
- *   BRAG_API_URL   e.g. https://brag-tracker.<subdomain>.workers.dev
+ *   BRAG_API_URL   e.g. https://bragger.online
  *   BRAG_API_TOKEN the API_TOKEN secret set on the Worker
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

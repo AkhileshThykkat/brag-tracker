@@ -8,106 +8,44 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// Design language: drawn from the labs site (warm dark, amber, IBM Plex Mono + a humanist
-// sans, mono "//" labels) but its own thing: an app shell with a stat strip, a toolbar,
-// and a card grid rather than a marketing hero. Theme-aware via prefers-color-scheme.
+// Design language: adapted from Akhilesh's portfolio — warm paper, burnt orange,
+// hairline rules, editorial rows, compact metadata, and a restrained sans/mono pairing.
 const STYLE = `
-:root {
-  --bg:#161310; --panel:#1e1a13; --panel-2:#262017; --line:#38301f;
-  --text:#f1ead8; --dim:#a99f86; --amber:#ffb000; --amber-2:#ffc74d;
-  --green:#8faa76; --purple:#b79bff; --rust:#d1674f; --shadow:rgba(0,0,0,.55);
-  color-scheme:dark;
-}
-@media (prefers-color-scheme:light){
-  :root{
-    --bg:#f4efe2; --panel:#fffdf6; --panel-2:#efe8d6; --line:#ddd0af;
-    --text:#231e14; --dim:#6d6350; --amber:#b5760a; --amber-2:#8f5c07;
-    --green:#55703f; --purple:#6f4fd6; --rust:#a8402a; --shadow:rgba(120,105,70,.16);
-    color-scheme:light;
-  }
-}
+:root{--bg:#faf7f0;--panel:#f2eee6;--panel-2:#ece8de;--line:#dcd6ca;--text:#1a1916;--dim:#625e55;--amber:#bd4f17;--amber-2:#9f3f10;--green:#55703f;--purple:#6f4fd6;--rust:#a8402a;--ring:#bd4f17;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d0d0c;--panel:#171715;--panel-2:#21211e;--line:#302f2a;--text:#f4f1ea;--dim:#aaa59a;--amber:#e56c24;--amber-2:#f28a43;--green:#9dbb86;--purple:#b79bff;--rust:#ef8d73;--ring:#e56c24;color-scheme:dark}}
 *{box-sizing:border-box;margin:0;padding:0}
-body{
-  background:var(--bg);color:var(--text);
-  font-family:'Work Sans',system-ui,-apple-system,sans-serif;line-height:1.55;
-  -webkit-font-smoothing:antialiased;min-height:100vh;
-}
-.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
-a{color:var(--amber);text-decoration:none}
-a:hover{text-decoration:underline}
-button{font-family:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-
-/* --- app nav --- */
-.nav{border-bottom:1px solid var(--line);background:var(--panel)}
-.nav .in{max-width:960px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:18px}
-.brand{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:16px;color:var(--text)}
-.brand .tick{color:var(--amber)}
-.brand .caret{display:inline-block;width:7px;height:15px;background:var(--amber);vertical-align:-2px;margin-left:2px;animation:blink 1.1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-.nav .sp{flex:1}
-.nav .links{display:flex;gap:16px;align-items:center;font-family:'IBM Plex Mono',monospace;font-size:13px}
-.nav .links a{color:var(--dim)}
-.nav .links a:hover{color:var(--amber);text-decoration:none}
-.nav .links a.on{color:var(--text)}
-.nav .who{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim)}
-
-/* --- layout --- */
-.wrap{max-width:960px;margin:0 auto;padding:28px 20px 72px}
-.ey{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--amber-2);letter-spacing:.08em;margin-bottom:6px}
-h1{font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:700;letter-spacing:-.01em;margin-bottom:4px}
-.sub{color:var(--dim);font-size:14px}
-
-/* stat strip */
-.stats{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 18px}
-.stat{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:96px}
-.stat .n{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:700;color:var(--amber)}
-.stat .k{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
-
-/* toolbar */
-.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
-input,select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px 11px;font-size:13px;font-family:inherit}
-input:focus,select:focus{border-color:var(--amber)}
-.grow{flex:1}
-.count{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim)}
-.btn{font-family:'IBM Plex Mono',monospace;font-size:12.5px;padding:8px 13px;border-radius:7px;border:1px solid var(--line);background:var(--panel-2);color:var(--text)}
-.btn:hover{border-color:var(--amber)}
-.btn.primary{background:var(--amber);border-color:var(--amber);color:#17140f;font-weight:600}
-.btn.primary:hover{background:var(--amber-2)}
-.btn.danger{color:var(--rust);border-color:color-mix(in srgb,var(--rust) 45%,var(--line))}
-.btn.danger:hover{border-color:var(--rust)}
-.btn.sm{padding:5px 9px;font-size:11.5px}
-
-/* cards */
-.card{background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--amber);border-radius:10px;padding:16px 18px;margin-bottom:12px;box-shadow:0 12px 30px -24px var(--shadow)}
-.card h2{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:5px}
-.meta{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);margin-bottom:9px}
-.field{font-size:13.5px;margin:6px 0;line-height:1.55}
-.field b{color:var(--dim);font-weight:600;font-family:'IBM Plex Mono',monospace;font-size:12px}
-.tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;margin:3px 4px 0 0;color:var(--dim)}
-.pill{font-family:'IBM Plex Mono',monospace;font-size:10.5px;padding:2px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:.05em}
-.pill.shipped{background:color-mix(in srgb,var(--green) 22%,transparent);color:var(--green)}
-.pill.in-progress{background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--amber-2)}
-.pill.prototype{background:color-mix(in srgb,var(--purple) 22%,transparent);color:var(--purple)}
-.empty{text-align:center;color:var(--dim);padding:60px 0;font-family:'IBM Plex Mono',monospace;font-size:13px}
-.cardactions{display:flex;gap:6px;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Inter',ui-sans-serif,system-ui,-apple-system,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;background-image:radial-gradient(circle at 82% -18%,color-mix(in srgb,var(--amber) 8%,transparent),transparent 28rem)}
+.mono{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:none;color:var(--amber)}
+button{font-family:inherit;cursor:pointer;background:none;color:inherit;border:0}:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+.nav{z-index:20;position:sticky;top:0;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid transparent}
+.nav:has(.on){border-bottom-color:var(--line)}
+.nav .in{max-width:1216px;margin:0 auto;padding:15px 24px;display:flex;align-items:center;gap:24px}
+.brand{font-size:14px;text-transform:uppercase;letter-spacing:.12em;white-space:nowrap;font-weight:800}.brand .tick{color:var(--amber)}.brand .caret{display:inline-block;width:5px;height:14px;background:var(--amber);vertical-align:-2px;margin-left:3px;animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
+.nav .sp{flex:1}.nav .links{display:flex;gap:22px;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:600}.nav .links a{color:var(--dim);transition:color .2s ease}.nav .links a:hover,.nav .links a.on{color:var(--text)}
+.wrap{max-width:1216px;margin:0 auto;padding:52px 24px 88px}.ey{display:inline-flex;align-items:center;gap:12px;font-size:11px;color:var(--amber);text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:16px}.ey::before{content:"";width:28px;height:1px;background:var(--amber)}
+h1{font-size:clamp(2.5rem,5vw,5rem);font-weight:800;letter-spacing:-.055em;line-height:.98;margin-bottom:16px;max-width:12ch}.sub{color:var(--dim);font-size:clamp(1rem,1rem + .2vw,1.15rem);max-width:56ch;line-height:1.6}
+.stats{display:flex;gap:0;flex-wrap:wrap;margin:48px 0 28px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.stat{padding:18px 28px 18px 0;margin-right:28px;min-width:112px}.stat .n{font-size:2rem;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--amber)}.stat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-top:8px;font-weight:700}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:4px}.tools input,.tools select{min-height:44px}.tools .btn{min-height:44px}input,select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:14px;font-family:inherit}input::placeholder{color:var(--dim)}input:focus,select:focus{border-color:var(--amber)}.grow{flex:1}.count{font-size:11px;color:var(--dim);letter-spacing:.04em}.btn{font-size:12px;text-transform:uppercase;letter-spacing:.1em;padding:10px 15px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;transition:background .2s ease,border-color .2s ease,color .2s ease}.btn:hover{border-color:var(--amber);color:var(--amber)}.btn.primary{background:var(--amber);border-color:var(--amber);color:#fff8ef}.btn.primary:hover{background:var(--amber-2);color:#fff8ef}.btn.danger{color:var(--rust);border-color:color-mix(in srgb,var(--rust) 45%,var(--line))}.btn.danger:hover{border-color:var(--rust)}.btn.sm{padding:7px 10px;font-size:10px}
+.card{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:28px 0 30px 60px;margin:0;position:relative;transition:padding-left .25s ease}.card::before{content:"";position:absolute;left:0;top:0;width:2px;height:100%;background:var(--amber);transform:scaleY(0);transform-origin:top;transition:transform .35s ease}.card:hover{padding-left:68px}.card:hover::before{transform:scaleY(1)}.card-index{position:absolute;left:0;top:28px;font-size:1.25rem;line-height:1;font-weight:800;color:var(--dim);transition:color .2s ease}.card:hover .card-index{color:var(--amber)}.card h2{font-size:clamp(1.35rem,1.2rem + .4vw,1.8rem);font-weight:700;letter-spacing:-.025em;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}.meta{font-size:11px;color:var(--dim);margin-bottom:12px}.field{font-size:15px;margin:8px 0;line-height:1.6;max-width:72ch}.field b{color:var(--dim);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-right:5px}.tag{display:inline-block;font-size:11px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;margin:4px 5px 0 0;color:var(--dim)}.pill{font-size:10px;padding:3px 7px;border:1px solid var(--line);border-radius:4px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700}.pill.shipped{color:var(--green);border-color:color-mix(in srgb,var(--green) 55%,var(--line))}.pill.in-progress{color:var(--amber);border-color:var(--amber)}.pill.prototype{color:var(--purple);border-color:var(--purple)}.pill.kind-personal{color:var(--amber);border-color:var(--amber)}.pill.kind-diary{color:var(--purple);border-color:var(--purple)}.empty{text-align:left;color:var(--dim);padding:56px 0;font-size:14px}.cardactions{display:flex;gap:8px;margin-top:18px;padding-top:14px}
 
 /* edit dialog form: the global textarea{min-height:300px} is for the export box —
    forms need short, resizable fields, so override it here. */
 .editform{display:flex;flex-direction:column;gap:12px;margin-top:4px}
-.editform label{display:flex;flex-direction:column;gap:4px;font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.editform label{display:flex;flex-direction:column;gap:4px;font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
 .editform .hint{text-transform:none;letter-spacing:0;color:var(--dim);opacity:.8}
-.editform input,.editform select,.editform textarea{font-family:'Work Sans',sans-serif;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text)}
-.editform textarea{min-height:64px;resize:vertical;font:13.5px/1.5 'Work Sans',sans-serif}
+.editform input,.editform select,.editform textarea{font-family:'Inter',ui-sans-serif,system-ui,sans-serif;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text)}
+.editform textarea{min-height:64px;resize:vertical;font:13.5px/1.5 'Inter',ui-sans-serif,system-ui,sans-serif}
 .editrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
 .editactions{display:flex;gap:8px;align-items:center;margin-top:4px}
 .dlgactions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 @media(max-width:560px){.editrow{grid-template-columns:1fr}}
 
 /* centered panel (account / states) */
-.panel{max-width:460px;margin:8vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px}
+.panel{max-width:560px;margin:8vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:32px}
 .panel h1{font-size:20px;margin-bottom:10px}
-.tokenbox{font-family:'IBM Plex Mono',monospace;font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:12px;word-break:break-all;color:var(--amber-2);margin:10px 0}
+.tokenbox{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px;word-break:break-all;color:var(--amber-2);margin:10px 0}
 .note{font-size:13px;color:var(--dim);margin:8px 0}
 .ok{color:var(--green)}
 .warn{color:var(--rust)}
@@ -115,8 +53,8 @@ input:focus,select:focus{border-color:var(--amber)}
 /* admin table */
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
-th{font-family:'IBM Plex Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
-td.mono{font-family:'IBM Plex Mono',monospace;font-size:12px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim)}
+td.mono{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px}
 .rowactions{display:flex;gap:6px;justify-content:flex-end}
 tr.blocked td{opacity:.55}
 
@@ -124,12 +62,12 @@ tr.blocked td{opacity:.55}
 .top{border-bottom:1px solid var(--line)}
 .top .in{max-width:960px;margin:0 auto;padding:16px 20px;display:flex;align-items:center;gap:16px}
 .top .sp{flex:1}
-.top .links{display:flex;gap:16px;align-items:center;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.top .links{display:flex;gap:16px;align-items:center;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px}
 .top .links a{color:var(--dim)}
 .top .links a:hover{color:var(--amber);text-decoration:none}
 .cta-row{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
 .btn-lg{padding:12px 20px;font-size:14px}
-.section-tag{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--amber-2);margin-bottom:8px}
+.section-tag{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;color:var(--amber-2);margin-bottom:8px}
 .band{padding:52px 0;border-top:1px dashed var(--line)}
 .band h2{font-size:23px;margin-bottom:6px}
 .band p{color:var(--dim);max-width:64ch}
@@ -139,18 +77,18 @@ tr.blocked td{opacity:.55}
 .lx-h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin-bottom:16px}
 .lx-hero .tagline{font-size:16.5px;color:var(--dim);max-width:52ch;line-height:1.6}
 .lx-trust{margin-top:20px;font-size:12px;color:var(--dim)}
-.lx-card{margin:0;transform:rotate(-.7deg)}
+.lx-card{margin:0;transform:none}
 .lx-cardbody{opacity:1;transition:opacity .38s ease;min-height:232px;display:flex;flex-direction:column}
 .lx-cardbody .field:last-child{margin-top:auto;padding-top:6px}
 .lx-caption{margin-top:12px;font-size:11px;color:var(--dim);text-align:center}
 .lx-loop{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin-top:24px}
-.lx-step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
-.lx-step .ln{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--amber-2)}
-.lx-step h3{font-family:'IBM Plex Mono',monospace;font-size:15px;margin:6px 0}
+.lx-step{background:transparent;border:1px solid var(--line);border-radius:4px;padding:18px}
+.lx-step .ln{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;color:var(--amber-2)}
+.lx-step h3{font-family:'SFMono-Regular',Consolas,monospace;font-size:15px;margin:6px 0}
 .lx-step p{font-size:13.5px;color:var(--dim);max-width:none}
 .lx-arrow{color:var(--amber);font-size:20px;display:flex;align-items:center;justify-content:center}
 .lx-ba{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;margin-top:22px}
-.lx-bacol{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.lx-bacol{background:transparent;border:1px solid var(--line);border-radius:4px;padding:16px}
 .lx-bah{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin-bottom:9px}
 .lx-raw{font-size:12.5px;line-height:1.5;color:var(--rust);word-break:break-word}
 .lx-baarrow{color:var(--amber);font-size:20px;display:flex;align-items:center;justify-content:center}
@@ -165,27 +103,28 @@ tr.blocked td{opacity:.55}
   .lx-arrow,.lx-baarrow{transform:rotate(90deg)}
 }
 .feat{list-style:none;margin-top:22px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.feat li{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--text);padding-left:20px;position:relative}
+.feat li{font-family:'SFMono-Regular',Consolas,monospace;font-size:14px;color:var(--text);padding-left:20px;position:relative}
 .feat li::before{content:"$";position:absolute;left:0;color:var(--green)}
-.feat li span{display:block;font-family:'Work Sans',sans-serif;font-size:13.5px;color:var(--dim);margin-top:3px}
-footer.foot{border-top:1px solid var(--line);padding:24px 0;margin-top:20px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;color:var(--dim)}
+.feat li span{display:block;font-family:'Inter',ui-sans-serif,system-ui,sans-serif;font-size:13.5px;color:var(--dim);margin-top:3px}
+footer.foot{border-top:1px solid var(--line);padding:24px 0;margin-top:20px;font-family:'SFMono-Regular',Consolas,monospace;font-size:12.5px;color:var(--dim)}
 footer.foot .in{max-width:960px;margin:0 auto;padding:0 20px;display:flex;gap:16px;flex-wrap:wrap}
 footer.foot .sp{flex:1}
 /* auth card (sign-in / signed-out) */
 .authwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.authcard{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:30px 26px;text-align:center;box-shadow:0 30px 70px -35px var(--shadow)}
+.authcard{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:34px 30px;text-align:center}
 .authcard h1{font-size:20px;margin:16px 0 8px}
 .authline{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-align:left;font-size:12.5px;line-height:1.7;margin-top:16px}
 .authbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:18px}
 /* margin:auto restores centering — the global reset above (star margin:0) kills the UA
    dialog's auto-margin, which otherwise pins showModal() dialogs to the top. */
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:620px;width:92%;padding:20px;margin:auto}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;max-width:680px;width:92%;padding:24px;margin:auto}
 dialog::backdrop{background:rgba(0,0,0,.5)}
-dialog h2{font-family:'IBM Plex Mono',monospace;font-size:16px;margin-bottom:10px}
-textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:12px;font:12.5px/1.5 'IBM Plex Mono',ui-monospace,monospace}
+dialog h2{font-family:'SFMono-Regular',Consolas,monospace;font-size:16px;margin-bottom:10px}
+textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 'SFMono-Regular',Consolas,monospace}
+@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}}
 `;
 
-const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">`;
+const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
 
 interface Ctx {
   email: string | null;
@@ -230,8 +169,9 @@ function card(a: Achievement, actions = false): string {
       </div>`
     : "";
   return `<div class="card" data-id="${a.id}" data-project="${esc(a.project)}">
+    <div class="card-index mono">${String(a.id).padStart(2, "0")}</div>
     <h2>${esc(a.title)} <span class="pill ${esc(a.status)}">${esc(a.status)}</span></h2>
-    <div class="meta">${esc(a.occurred_on)}${a.project ? " · " + esc(a.project) : ""}</div>
+    <div class="meta">${esc(a.occurred_on)}${a.project ? " · " + esc(a.project) : " · unassigned"}</div>
     <div class="field">${esc(a.summary)}</div>
     ${a.what_i_did ? `<div class="field"><b>what</b> ${esc(a.what_i_did)}</div>` : ""}
     ${a.impact ? `<div class="field"><b>impact</b> ${esc(a.impact)}</div>` : ""}
@@ -254,12 +194,12 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
     "brag-tracker",
     `${nav(ctx, "home")}
 <div class="wrap">
-  <div class="ey">// your record</div>
-  <h1>Achievements</h1>
-  <div class="sub">Everything Claude Code logged as you shipped.</div>
+  <div class="ey">your record</div>
+  <h1>Work, kept as it happens.</h1>
+  <div class="sub">A running record of the things you shipped, fixed, and figured out.</div>
 
   <div class="stats">
-    <div class="stat"><div class="n">${items.length}</div><div class="k">total</div></div>
+    <div class="stat"><div class="n">${items.length}</div><div class="k">all work</div></div>
     <div class="stat"><div class="n">${count("shipped")}</div><div class="k">shipped</div></div>
     <div class="stat"><div class="n">${count("in-progress")}</div><div class="k">in progress</div></div>
   </div>

@@ -13,7 +13,7 @@ export interface Env {
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
   JWT_SECRET: string; // HS256 key for signing the dashboard session cookie
-  SITE_URL: string; // e.g. "https://bragtracker.akhileshthykkat.in", the OAuth redirect base
+  SITE_URL: string; // e.g. "https://bragger.online", the OAuth redirect base
   // LOCAL DEV ONLY: stand-in identity so the dashboard is reachable under `wrangler dev`
   // without a real Google round-trip. Ignored once GOOGLE_CLIENT_ID is set.
   DEV_EMAIL?: string;

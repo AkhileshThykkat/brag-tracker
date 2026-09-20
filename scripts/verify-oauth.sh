@@ -4,7 +4,7 @@
 # discovery will succeed. The interactive bits (Google login + consent) can't be scripted;
 # everything a compliant client checks first, can.
 #
-# Usage:  scripts/verify-oauth.sh https://bragtracker.akhileshthykkat.in
+# Usage:  scripts/verify-oauth.sh https://bragger.online
 #         scripts/verify-oauth.sh http://localhost:8787
 set -euo pipefail
 

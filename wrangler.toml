@@ -19,5 +19,5 @@ binding = "AI"
 #   GOOGLE_CLIENT_ID      -> Google OAuth client id (shared with the blog)
 #   GOOGLE_CLIENT_SECRET  -> Google OAuth client secret
 #   JWT_SECRET            -> HS256 key for the dashboard session cookie
-#   SITE_URL              -> "https://bragtracker.akhileshthykkat.in" (OAuth redirect base)
+#   SITE_URL              -> "https://bragger.online" (OAuth redirect base)
 # Never set DEV_EMAIL in production — it is a local-dev-only login stand-in.
