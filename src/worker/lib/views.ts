@@ -26,7 +26,7 @@ button{font-family:inherit;cursor:pointer;background:none;color:inherit;border:0
 .nav .in{max-width:1216px;margin:0 auto;padding:15px 24px;display:flex;align-items:center;gap:24px}
 .brand{font-size:14px;text-transform:uppercase;letter-spacing:.12em;white-space:nowrap;font-weight:800}.brand .tick{color:var(--amber)}.brand .caret{display:inline-block;width:5px;height:14px;background:var(--amber);vertical-align:-2px;margin-left:3px;animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
 .nav .sp{flex:1}.nav .links{display:flex;gap:22px;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:600}.nav .links a{color:var(--dim);transition:color .2s ease}.nav .links a:hover,.nav .links a.on{color:var(--text)}
-.theme-control{position:fixed;right:24px;bottom:20px;z-index:50;display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,transparent);box-shadow:0 8px 24px color-mix(in srgb,var(--text) 10%,transparent);font:11px/1 'SFMono-Regular',Consolas,monospace;letter-spacing:.04em;color:var(--dim);backdrop-filter:blur(10px);transition:border-color .2s ease,color .2s ease,transform .2s ease}.theme-control:hover{border-color:var(--amber);color:var(--text);transform:translateY(-1px)}.theme-control:active{transform:translateY(0)}.theme-control .theme-icon{font-size:14px;color:var(--amber)}.theme-control b{color:var(--text);font-weight:700}
+.theme-control{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,transparent);font:11px/1 'SFMono-Regular',Consolas,monospace;letter-spacing:.04em;color:var(--dim);backdrop-filter:blur(10px);transition:border-color .2s ease,color .2s ease,transform .2s ease}.theme-control:hover{border-color:var(--amber);color:var(--text);transform:translateY(-1px)}.theme-control:active{transform:translateY(0)}.theme-control .theme-icon{font-size:14px;color:var(--amber)}.theme-control b{color:var(--text);font-weight:700}.theme-floating{position:fixed;right:24px;bottom:20px;z-index:50;box-shadow:0 8px 24px color-mix(in srgb,var(--text) 10%,transparent)}
 .wrap{max-width:1216px;margin:0 auto;padding:52px 24px 88px}.ey{display:inline-flex;align-items:center;gap:12px;font-size:11px;color:var(--amber);text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:16px}.ey::before{content:"";width:28px;height:1px;background:var(--amber)}
 h1{font-size:clamp(2.5rem,5vw,5rem);font-weight:800;letter-spacing:-.055em;line-height:.98;margin-bottom:16px;max-width:12ch}.sub{color:var(--dim);font-size:clamp(1rem,1rem + .2vw,1.15rem);max-width:56ch;line-height:1.6}
 .stats{display:flex;gap:0;flex-wrap:wrap;margin:48px 0 28px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.stat{padding:18px 28px 18px 0;margin-right:28px;min-width:112px}.stat .n{font-size:2rem;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--amber)}.stat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-top:8px;font-weight:700}
@@ -124,7 +124,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{font-family:'SFMono-Regular',Consolas,monospace;font-size:16px;margin-bottom:10px}
 textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 'SFMono-Regular',Consolas,monospace}
-@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}.theme-control{right:14px;bottom:14px}}
+@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}.theme-floating{right:14px;bottom:14px}}
 `;
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
@@ -157,12 +157,13 @@ function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "conne
   return `<div class="nav"><div class="in">
     <a href="/" class="brand mono" style="text-decoration:none;color:inherit">brag<span class="tick">·</span>tracker<span class="caret"></span></a>
     <span class="sp"></span>
-    <nav class="links">${links}</nav>
+    <nav class="links">${links}${THEME_CONTROL}</nav>
   </div></div>`;
 }
 
 function page(title: string, inner: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${THEME_BOOTSTRAP}${FONTS}<style>${STYLE}</style></head><body>${inner}${THEME_CONTROL}${THEME_SCRIPT}</body></html>`;
+  const hasThemeNav = inner.includes('class="nav"') || inner.includes('class="top"');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${THEME_BOOTSTRAP}${FONTS}<style>${STYLE}</style></head><body>${inner}${hasThemeNav ? "" : THEME_CONTROL.replace('class="theme-control"', 'class="theme-control theme-floating"')}${THEME_SCRIPT}</body></html>`;
 }
 
 function card(a: Achievement, actions = false): string {
@@ -561,7 +562,7 @@ export function landingPage(signedIn = false): string {
     `<header class="top"><div class="in">
       <span class="brand mono">brag<span class="tick">·</span>tracker</span>
       <span class="sp"></span>
-      <nav class="links">${navRight}</nav>
+      <nav class="links">${navRight}${THEME_CONTROL}</nav>
     </div></header>
 
     <section class="lx-hero"><div class="wrap lx-grid">
