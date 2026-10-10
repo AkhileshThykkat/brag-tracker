@@ -2,7 +2,7 @@ name = "brag-tracker"
 main = "src/worker/index.ts"
 compatibility_date = "2025-01-01"
 
-# Static files (public/og.png link-preview image). Served before the Worker for matching paths only.
+# Static files (public/: link-preview image + favicons). Served before the Worker for matching paths only.
 [assets]
 directory = "./public"
 
