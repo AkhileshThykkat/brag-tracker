@@ -213,8 +213,15 @@ function dsFooter(): string {
   </div></footer>`;
 }
 
+// Link previews (LinkedIn, Slack, X). Crawlers need an absolute og:image URL; public/og.png is
+// served by Workers static assets (wrangler.toml [assets]).
+// ponytail: hardcoded hosted origin, so self-host previews show bragger.online's card; thread siteUrl in if that matters.
+const OG_ORIGIN = "https://bragger.online";
+const OG_DESC = "Claude Code logs what you ship as it happens, so review season starts with a record, not a blank page.";
+const OG = `<meta name="description" content="${OG_DESC}"><meta property="og:type" content="website"><meta property="og:site_name" content="brag-tracker"><meta property="og:url" content="${OG_ORIGIN}/"><meta property="og:description" content="${OG_DESC}"><meta property="og:image" content="${OG_ORIGIN}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="627"><meta property="og:image:alt" content="brag-tracker: your wins, written down as they happen."><meta name="twitter:card" content="summary_large_image">`;
+
 function page(title: string, inner: string, extraStyle = ""): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${FONTS}<style>${STYLE}${extraStyle}</style></head><body>${inner}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}">${OG}${FONTS}<style>${STYLE}${extraStyle}</style></head><body>${inner}</body></html>`;
 }
 
 function card(a: Achievement, actions = false): string {
