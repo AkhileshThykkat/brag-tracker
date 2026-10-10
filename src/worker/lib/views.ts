@@ -8,132 +8,14 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// Design language: adapted from Akhilesh's portfolio — warm paper, burnt orange,
-// hairline rules, editorial rows, compact metadata, and a restrained sans/mono pairing.
-const STYLE = `
-:root{--bg:#faf7f0;--panel:#f2eee6;--panel-2:#ece8de;--line:#dcd6ca;--text:#1a1916;--dim:#625e55;--amber:#bd4f17;--amber-2:#9f3f10;--green:#55703f;--purple:#6f4fd6;--rust:#a8402a;--ring:#bd4f17;color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0d0d0c;--panel:#171715;--panel-2:#21211e;--line:#302f2a;--text:#f4f1ea;--dim:#aaa59a;--amber:#e56c24;--amber-2:#f28a43;--green:#9dbb86;--purple:#b79bff;--rust:#ef8d73;--ring:#e56c24;color-scheme:dark}}
-:root[data-theme="light"]{--bg:#faf7f0;--panel:#f2eee6;--panel-2:#ece8de;--line:#dcd6ca;--text:#1a1916;--dim:#625e55;--amber:#bd4f17;--amber-2:#9f3f10;--green:#55703f;--purple:#6f4fd6;--rust:#a8402a;--ring:#bd4f17;color-scheme:light}
-:root[data-theme="dark"]{--bg:#0d0d0c;--panel:#171715;--panel-2:#21211e;--line:#302f2a;--text:#f4f1ea;--dim:#aaa59a;--amber:#e56c24;--amber-2:#f28a43;--green:#9dbb86;--purple:#b79bff;--rust:#ef8d73;--ring:#e56c24;color-scheme:dark}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font-family:'Inter',ui-sans-serif,system-ui,-apple-system,sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;background-image:radial-gradient(circle at 82% -18%,color-mix(in srgb,var(--amber) 8%,transparent),transparent 28rem)}
-.mono{font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
-a{color:inherit;text-decoration:none}a:hover{text-decoration:none;color:var(--amber)}
-button{font-family:inherit;cursor:pointer;background:none;color:inherit;border:0}:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
-.nav{z-index:20;position:sticky;top:0;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid transparent}
-.nav:has(.on){border-bottom-color:var(--line)}
-.nav .in{max-width:1216px;margin:0 auto;padding:15px 24px;display:flex;align-items:center;gap:24px}
-.brand{font-size:14px;text-transform:uppercase;letter-spacing:.12em;white-space:nowrap;font-weight:800}.brand .tick{color:var(--amber)}.brand .caret{display:inline-block;width:5px;height:14px;background:var(--amber);vertical-align:-2px;margin-left:3px;animation:blink 1.1s steps(1) infinite}@keyframes blink{50%{opacity:0}}
-.nav .sp{flex:1}.nav .links{display:flex;gap:22px;align-items:center;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:600}.nav .links a{color:var(--dim);transition:color .2s ease}.nav .links a:hover,.nav .links a.on{color:var(--text)}
-.theme-control{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--panel) 92%,transparent);font:11px/1 'SFMono-Regular',Consolas,monospace;letter-spacing:.04em;color:var(--dim);backdrop-filter:blur(10px);transition:border-color .2s ease,color .2s ease,transform .2s ease}.theme-control:hover{border-color:var(--amber);color:var(--text);transform:translateY(-1px)}.theme-control:active{transform:translateY(0)}.theme-control .theme-icon{font-size:14px;color:var(--amber)}.theme-control b{color:var(--text);font-weight:700}.theme-floating{position:fixed;right:24px;bottom:20px;z-index:50;box-shadow:0 8px 24px color-mix(in srgb,var(--text) 10%,transparent)}
-.wrap{max-width:1216px;margin:0 auto;padding:52px 24px 88px}.ey{display:inline-flex;align-items:center;gap:12px;font-size:11px;color:var(--amber);text-transform:uppercase;letter-spacing:.12em;font-weight:700;margin-bottom:16px}.ey::before{content:"";width:28px;height:1px;background:var(--amber)}
-h1{font-size:clamp(2.5rem,5vw,5rem);font-weight:800;letter-spacing:-.055em;line-height:.98;margin-bottom:16px;max-width:12ch}.sub{color:var(--dim);font-size:clamp(1rem,1rem + .2vw,1.15rem);max-width:56ch;line-height:1.6}
-.stats{display:flex;gap:0;flex-wrap:wrap;margin:48px 0 28px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.stat{padding:18px 28px 18px 0;margin-right:28px;min-width:112px}.stat .n{font-size:2rem;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--amber)}.stat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-top:8px;font-weight:700}
-.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:4px}.tools input,.tools select{min-height:44px}.tools .btn{min-height:44px}input,select{background:transparent;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:14px;font-family:inherit}input::placeholder{color:var(--dim)}input:focus,select:focus{border-color:var(--amber)}.grow{flex:1}.count{font-size:11px;color:var(--dim);letter-spacing:.04em}.btn{font-size:12px;text-transform:uppercase;letter-spacing:.1em;padding:10px 15px;border-radius:4px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;transition:background .2s ease,border-color .2s ease,color .2s ease}.btn:hover{border-color:var(--amber);color:var(--amber)}.btn.primary{background:var(--amber);border-color:var(--amber);color:#fff8ef}.btn.primary:hover{background:var(--amber-2);color:#fff8ef}.btn.danger{color:var(--rust);border-color:color-mix(in srgb,var(--rust) 45%,var(--line))}.btn.danger:hover{border-color:var(--rust)}.btn.sm{padding:7px 10px;font-size:10px}
-.card{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:28px 0 30px 60px;margin:0;position:relative;transition:padding-left .25s ease}.card::before{content:"";position:absolute;left:0;top:0;width:2px;height:100%;background:var(--amber);transform:scaleY(0);transform-origin:top;transition:transform .35s ease}.card:hover{padding-left:68px}.card:hover::before{transform:scaleY(1)}.card-index{position:absolute;left:0;top:28px;font-size:1.25rem;line-height:1;font-weight:800;color:var(--dim);transition:color .2s ease}.card:hover .card-index{color:var(--amber)}.card h2{font-size:clamp(1.35rem,1.2rem + .4vw,1.8rem);font-weight:700;letter-spacing:-.025em;display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}.meta{font-size:11px;color:var(--dim);margin-bottom:12px}.field{font-size:15px;margin:8px 0;line-height:1.6;max-width:72ch}.field b{color:var(--dim);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin-right:5px}.tag{display:inline-block;font-size:11px;padding:4px 8px;border:1px solid var(--line);border-radius:4px;margin:4px 5px 0 0;color:var(--dim)}.pill{font-size:10px;padding:3px 7px;border:1px solid var(--line);border-radius:4px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700}.pill.shipped{color:var(--green);border-color:color-mix(in srgb,var(--green) 55%,var(--line))}.pill.in-progress{color:var(--amber);border-color:var(--amber)}.pill.prototype{color:var(--purple);border-color:var(--purple)}.pill.kind-personal{color:var(--amber);border-color:var(--amber)}.pill.kind-diary{color:var(--purple);border-color:var(--purple)}.empty{text-align:left;color:var(--dim);padding:56px 0;font-size:14px}.cardactions{display:flex;gap:8px;margin-top:18px;padding-top:14px}
-
-/* edit dialog form: the global textarea{min-height:300px} is for the export box —
-   forms need short, resizable fields, so override it here. */
-.editform{display:flex;flex-direction:column;gap:12px;margin-top:4px}
-.editform label{display:flex;flex-direction:column;gap:4px;font-family:'SFMono-Regular',Consolas,monospace;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
-.editform .hint{text-transform:none;letter-spacing:0;color:var(--dim);opacity:.8}
-.editform input,.editform select,.editform textarea{font-family:'Inter',ui-sans-serif,system-ui,sans-serif;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--text)}
-.editform textarea{min-height:64px;resize:vertical;font:13.5px/1.5 'Inter',ui-sans-serif,system-ui,sans-serif}
-.editrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.editactions{display:flex;gap:8px;align-items:center;margin-top:4px}
-.dlgactions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-@media(max-width:560px){.editrow{grid-template-columns:1fr}}
-
-/* centered panel (account / states) */
-.panel{max-width:560px;margin:8vh auto 0;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:32px}
-.panel h1{font-size:20px;margin-bottom:10px}
-.tokenbox{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px;word-break:break-all;color:var(--amber-2);margin:10px 0}
-.note{font-size:13px;color:var(--dim);margin:8px 0}
-.ok{color:var(--green)}
-.warn{color:var(--rust)}
-
-/* tables */
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim)}
-
-/* landing */
-.top{border-bottom:1px solid var(--line)}
-.top .in{max-width:960px;margin:0 auto;padding:16px 20px;display:flex;align-items:center;gap:16px}
-.top .sp{flex:1}
-.top .links{display:flex;gap:16px;align-items:center;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px}
-.top .links a{color:var(--dim)}
-.top .links a:hover{color:var(--amber);text-decoration:none}
-.btn-lg{padding:12px 20px;font-size:14px}
-.section-tag{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;color:var(--amber-2);margin-bottom:8px}
-/* landing */
-.lx-hero{padding:58px 0 46px}
-.docs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}.docs-card{border:1px solid var(--line);padding:20px;background:color-mix(in srgb,var(--panel) 42%,transparent)}.docs-card h2{font-size:17px;margin-bottom:7px}.docs-card p,.docs-card li{font-size:13.5px;color:var(--dim)}.docs-card ol,.docs-card ul{padding-left:20px;margin-top:10px}.docs-card li+li{margin-top:7px}.codeblock{display:block;overflow:auto;margin-top:12px;padding:14px;background:var(--bg);border:1px solid var(--line);color:var(--text);font:12px/1.65 'SFMono-Regular',Consolas,monospace;white-space:pre}.docs-note{font-size:12px;color:var(--dim);margin-top:12px}.docs-note a{text-decoration:underline;text-underline-offset:3px}
-/* auth card (sign-in / signed-out) */
-.authwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.authcard{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:34px 30px;text-align:center}
-.authcard h1{font-size:20px;margin:16px 0 8px}
-.authline{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;text-align:left;font-size:12.5px;line-height:1.7;margin-top:16px}
-.authbtn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin-top:18px}
-/* margin:auto restores centering — the global reset above (star margin:0) kills the UA
-   dialog's auto-margin, which otherwise pins showModal() dialogs to the top. */
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;max-width:680px;width:92%;padding:24px;margin:auto}
-dialog::backdrop{background:rgba(0,0,0,.5)}
-dialog h2{font-family:'SFMono-Regular',Consolas,monospace;font-size:16px;margin-bottom:10px}
-textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 'SFMono-Regular',Consolas,monospace}
-@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.docs-grid{grid-template-columns:1fr}.editrow{grid-template-columns:1fr}.theme-floating{right:14px;bottom:14px}}
-`;
-
-const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
-
-const THEME_BOOTSTRAP = `<script>(function(){try{var t=localStorage.getItem('bragger.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();</script>`;
-
-const THEME_CONTROL = `<button class="theme-control" type="button" data-theme-control aria-label="Theme: system. Click to change" title="Theme: system"><span class="theme-icon" aria-hidden="true">◐</span><span>theme: <b data-theme-label aria-live="polite">system</b></span></button>`;
-
-const THEME_SCRIPT = `<script>(function(){var key='bragger.theme',modes=['system','light','dark'],control=document.querySelector('[data-theme-control]');if(!control)return;var label=control.querySelector('[data-theme-label]');function mode(){var t=document.documentElement.dataset.theme;return t==='light'||t==='dark'?t:'system';}function setTheme(next){if(next==='system'){delete document.documentElement.dataset.theme;}else{document.documentElement.dataset.theme=next;}try{localStorage.setItem(key,next);}catch(e){}if(label)label.textContent=next;control.setAttribute('aria-label','Theme: '+next+'. Click to change');control.title='Theme: '+next;}setTheme((function(){try{var t=localStorage.getItem(key);return modes.indexOf(t)>=0?t:'system';}catch(e){return 'system';}})());control.addEventListener('click',function(){setTheme(modes[(modes.indexOf(mode())+1)%modes.length]);});})();</script>`;
-
-interface Ctx {
-  email: string | null;
-  isAdmin: boolean;
-}
-
-function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "connect" | "selfhost"): string {
-  const on = (k: string) => (active === k ? " on" : "");
-  // /connect is reachable logged-out, so the nav has to work without an identity: show only
-  // the public link + a sign-in, and hide the account-scoped links until there's a session.
-  const loggedIn = Boolean(ctx.email);
-  const links = loggedIn
-    ? `<a href="/dashboard" class="${on("home")}">achievements</a>
-       <a href="/personal" class="${on("notwork")}">not work</a>
-       <a href="/connect" class="${on("connect")}">connect</a>
-       <a href="/self-host" class="${on("selfhost")}">self-host</a>
-       <a href="/account" class="${on("account")}">account</a>
-       ${ctx.isAdmin ? `<a href="/admin" class="${on("admin")}">admin</a>` : ""}
-       <a href="/auth/logout">sign out</a>`
-    : `<a href="/connect" class="${on("connect")}">connect</a>
-       <a href="/self-host" class="${on("selfhost")}">self-host</a>
-       <a href="/dashboard">sign in</a>`;
-  return `<div class="nav"><div class="in">
-    <a href="/" class="brand mono" style="text-decoration:none;color:inherit">brag<span class="tick">·</span>tracker<span class="caret"></span></a>
-    <span class="sp"></span>
-    <nav class="links">${links}${THEME_CONTROL}</nav>
-  </div></div>`;
-}
-
-function page(title: string, inner: string): string {
-  const hasThemeNav = inner.includes('class="nav"') || inner.includes('class="top"');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${THEME_BOOTSTRAP}${FONTS}<style>${STYLE}</style></head><body>${inner}${hasThemeNav ? "" : THEME_CONTROL.replace('class="theme-control"', 'class="theme-control theme-floating"')}${THEME_SCRIPT}</body></html>`;
-}
-
-// Design system v2 (claude.ai/design "Bragger Landing v2"): paper/ink/rust tokens copied verbatim
+// Design system v2 (claude.ai/design "Bragger" project): paper/ink/rust tokens copied verbatim
 // from the DS tokens/*.css, its React components (SiteHeader, Kicker, Button, SiteFooter) ported to
 // plain classes since the worker renders strings. Light-only, like the design.
-const DS_STYLE = `
-:root{--paper-0:#fffdf8;--paper-1:#faf7f0;--paper-2:#f3eee3;--paper-3:#ebe4d5;--rule-1:#e4dccb;--rule-2:#cfc4ae;--ink-1:#1d1a16;--ink-2:#4a443b;--ink-3:#6f675b;--ink-4:#9a917f;--rust-1:#f4e2d7;--rust-2:#e2b49a;--rust-3:#b4441f;--rust-4:#8f3417;--green-3:#2f6b3f;--green-1:#e1ecdf;--red-3:#9b2c2c;--red-1:#f3dcd8;
---surface-page:var(--paper-1);--surface-raised:var(--paper-0);--surface-sunken:var(--paper-2);--surface-hover:var(--paper-2);--surface-inverse:var(--ink-1);--text-strong:var(--ink-1);--text-body:var(--ink-2);--text-muted:var(--ink-3);--text-faint:var(--ink-4);--text-link:var(--ink-1);--text-link-hover:var(--rust-3);--border-subtle:var(--rule-1);--border-strong:var(--rule-2);--accent:var(--rust-3);--accent-hover:var(--rust-4);--accent-soft:var(--rust-1);--focus-ring:var(--rust-3);--status-success:var(--green-3);--status-success-bg:var(--green-1);--status-danger:var(--red-3);--status-danger-bg:var(--red-1);
+const STYLE = `
+:root{--paper-0:#fffdf8;--paper-1:#faf7f0;--paper-2:#f3eee3;--paper-3:#ebe4d5;--rule-1:#e4dccb;--rule-2:#cfc4ae;--ink-1:#1d1a16;--ink-2:#4a443b;--ink-3:#6f675b;--ink-4:#9a917f;--rust-1:#f4e2d7;--rust-2:#e2b49a;--rust-3:#b4441f;--rust-4:#8f3417;--green-3:#2f6b3f;--green-1:#e1ecdf;--red-3:#9b2c2c;--red-1:#f3dcd8;--blue-3:#2d5a8a;--blue-1:#dde7f1;
+--surface-page:var(--paper-1);--surface-raised:var(--paper-0);--surface-sunken:var(--paper-2);--surface-hover:var(--paper-2);--surface-inverse:var(--ink-1);--text-strong:var(--ink-1);--text-body:var(--ink-2);--text-muted:var(--ink-3);--text-faint:var(--ink-4);--text-link:var(--ink-1);--text-link-hover:var(--rust-3);--border-subtle:var(--rule-1);--border-strong:var(--rule-2);--accent:var(--rust-3);--accent-hover:var(--rust-4);--accent-soft:var(--rust-1);--focus-ring:var(--rust-3);--status-success:var(--green-3);--status-success-bg:var(--green-1);--status-danger:var(--red-3);--status-danger-bg:var(--red-1);--status-info:var(--blue-3);--status-info-bg:var(--blue-1);
 --font-serif:"Newsreader",Georgia,"Times New Roman",serif;--font-sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;--font-display:var(--font-serif);--font-reading:var(--font-serif);--font-ui:var(--font-sans);
---fs-lead:21px;--fs-reading:19px;--fs-body:16px;--fs-ui:15px;--fs-small:13px;--fs-label:12px;--lh-body:1.55;--ls-heading:-0.01em;--ls-label:0.08em;
+--fs-lead:21px;--fs-reading:19px;--fs-body:16px;--fs-ui:15px;--fs-small:13px;--fs-label:12px;--lh-body:1.55;--lh-reading:1.7;--ls-heading:-0.01em;--ls-label:0.08em;--measure-reading:66ch;
 --container-page:1120px;--gutter:24px;--space-9:96px;--radius-1:2px;--radius-2:4px;
 --ease-out:cubic-bezier(.2,.7,.2,1);--dur-base:180ms;--dur-slow:320ms;--focus-outline:2px solid var(--focus-ring);--focus-offset:2px;color-scheme:light}
 /* page tint from the design's helmet override */
@@ -144,14 +26,17 @@ a{color:var(--text-link);text-decoration:underline;text-decoration-color:var(--b
 a:hover{color:var(--text-link-hover);text-decoration-color:currentColor}
 ::selection{background:var(--accent-soft);color:var(--ink-1)}
 :focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
+button{font-family:inherit}
+
+/* DS components: SiteHeader, Kicker, Button, SiteFooter */
 .ds-header{position:sticky;top:0;z-index:10;background:color-mix(in oklab,var(--paper-1) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--border-subtle)}
 .ds-header .in{max-width:var(--container-page);margin:0 auto;padding:0 var(--gutter);min-height:60px;display:flex;align-items:center;gap:28px}
 .ds-brand{font-family:var(--font-display);font-size:20px;color:var(--text-strong);text-decoration:none;letter-spacing:-0.01em;white-space:nowrap}
 .ds-nav{display:flex;gap:20px;flex:1;flex-wrap:wrap}
-.ds-nav a{font-size:14px;color:var(--text-muted);text-decoration:none;text-underline-offset:6px;text-decoration-color:var(--accent);text-decoration-thickness:2px}
+.ds-nav a{font-size:14px;color:var(--text-muted);text-decoration:none;text-underline-offset:6px;text-decoration-color:var(--accent);text-decoration-thickness:2px;white-space:nowrap}
 .ds-nav a:hover{color:var(--text-strong)}.ds-nav a.on{color:var(--text-strong);text-decoration:underline}
 .ds-kicker{display:flex;align-items:baseline;gap:10px;font-family:var(--font-mono);font-size:var(--fs-label);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-muted)}.ds-kicker.acc{color:var(--accent)}
-.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;font:500 15px/1 var(--font-ui);letter-spacing:-0.005em;background:var(--ink-1);color:var(--paper-1);border:1px solid var(--ink-1);border-radius:var(--radius-2);text-decoration:none;cursor:pointer;white-space:nowrap;transition:background var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out),color var(--dur-base) var(--ease-out)}
+.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;font:500 15px/1 var(--font-ui);letter-spacing:-0.005em;background:var(--ink-1);color:var(--paper-1);border:1px solid var(--ink-1);border-radius:var(--radius-2);text-decoration:none;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out),color var(--dur-base) var(--ease-out)}
 .ds-btn:hover{background:var(--accent);border-color:var(--accent);color:var(--paper-1)}.ds-btn:active{transform:translateY(1px)}
 .ds-btn.sec{background:transparent;color:var(--ink-1);border-color:var(--border-strong)}.ds-btn.sec:hover{background:var(--surface-hover);border-color:var(--ink-1);color:var(--ink-1)}
 .ds-btn.danger{background:transparent;color:var(--status-danger);border-color:color-mix(in oklab,var(--status-danger) 45%,var(--border-strong))}.ds-btn.danger:hover{background:var(--status-danger-bg);border-color:var(--status-danger);color:var(--status-danger)}
@@ -160,13 +45,128 @@ a:hover{color:var(--text-link-hover);text-decoration-color:currentColor}
 .ds-foot{border-top:1px solid var(--border-subtle);margin-top:var(--space-9)}
 .ds-foot .in{max-width:var(--container-page);margin:0 auto;padding:28px var(--gutter) 40px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--font-mono);font-size:12px;color:var(--text-muted)}
 .ds-foot nav{display:flex;gap:16px}.ds-foot a{color:var(--text-muted)}
+
+/* page scaffolding */
 .ds-wrap{max-width:var(--container-page);margin:0 auto;padding:0 var(--gutter)}
-.ds-h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(38px,5.4vw,72px);line-height:1;letter-spacing:-0.03em;color:var(--text-strong)}
 .ds-head{display:flex;flex-direction:column;gap:16px}
+.ds-h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(38px,5.4vw,72px);line-height:1;letter-spacing:-0.03em;color:var(--text-strong)}
+.ds-h2 em,.pg-h1 em{font-style:italic;color:var(--accent)}
 .ds-mono{font-family:var(--font-mono);font-size:var(--fs-small);color:var(--text-muted)}
+.pg{padding-top:80px;padding-bottom:96px;display:flex;flex-direction:column;gap:28px}
+.pg-app{padding-top:72px}
+.pg-h1{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(52px,8.6vw,124px);line-height:.96;letter-spacing:-0.035em;color:var(--text-strong);text-wrap:balance}
+.lead{margin:0;font-family:var(--font-reading);font-size:var(--fs-lead);line-height:var(--lh-body);color:var(--text-body);max-width:56ch;text-wrap:pretty}
+.reading{margin:0;font-family:var(--font-reading);font-size:var(--fs-reading);line-height:var(--lh-reading);color:var(--text-body);max-width:var(--measure-reading);text-wrap:pretty}
+.numrow{display:flex;align-items:baseline;gap:16px}
+.n-big{font-family:var(--font-display);font-style:italic;font-size:88px;line-height:.85;letter-spacing:-0.04em;color:var(--accent)}
+.pg-sec{padding-bottom:112px}
+.note{margin:8px 0;font-size:var(--fs-ui);color:var(--text-body)}
+.ok{color:var(--status-success)}.warn{color:var(--status-danger)}
+.count{font-family:var(--font-mono);font-size:var(--fs-small);color:var(--text-muted)}
+
+/* inverse band (landing CTA, connect option B, self-host deployment) */
+.inv{background:var(--surface-inverse)}
+.inv .ds-wrap{padding-top:96px;padding-bottom:96px;display:flex;flex-direction:column;gap:20px}
+.inv h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(48px,8vw,112px);line-height:.98;letter-spacing:-0.035em;color:var(--paper-0);text-wrap:balance}
+.inv h2.ds-h2{font-size:clamp(38px,5.4vw,72px);line-height:1;letter-spacing:-0.03em}
+.inv h2 em{font-style:italic;color:var(--paper-3)}
+.inv p{margin:0;font-family:var(--font-reading);font-size:var(--fs-lead);line-height:var(--lh-body);color:var(--paper-2);max-width:58ch}
+.inv .ds-kicker{color:var(--paper-3)}.inv .n-big,.inv .ds-kicker.acc{color:var(--rust-2)}
+.inv a{color:var(--paper-0);text-decoration-color:var(--ink-3)}.inv a:hover{color:var(--rust-2)}
+.inv pre{margin:12px 0 0;border-top:1px solid var(--ink-3);padding-top:24px;font:clamp(14px,1.5vw,18px)/1.8 var(--font-mono);color:var(--paper-1);white-space:pre-wrap;word-break:break-all}
+.inv .b1,.inv .b2{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px;border-radius:var(--radius-2);text-decoration:none;font-size:16px;font-weight:500;transition:background var(--dur-base) var(--ease-out),color var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out)}
+.inv .b1{background:var(--paper-0);color:var(--ink-1)}.inv .b1:hover{background:var(--accent);color:var(--paper-0)}
+.inv .b2{border:1px solid var(--ink-3);color:var(--paper-0)}.inv .b2:hover{border-color:var(--paper-0);color:var(--paper-0)}
+.inv .note{margin-top:8px;width:fit-content;font-size:var(--fs-ui);color:var(--paper-2)}
+.inv + .ds-foot{margin-top:0}
+
+/* ruled rows (connect clients) and numbered steps (self-host) */
+.rows{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--border-strong)}
+.rows li{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:24px;border-top:1px solid var(--border-strong);padding:22px 8px;transition:background var(--dur-base) var(--ease-out)}
+.rows li:hover{background:var(--surface-hover)}
+.rows li.hd{border-top:0;padding:0 8px 12px;font-family:var(--font-mono);font-size:var(--fs-label);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-muted)}.rows li.hd:hover{background:none}
+.rows .name{font-family:var(--font-display);font-size:24px;line-height:1.25;color:var(--text-strong)}
+.rows .how{font-family:var(--font-mono);font-size:14px;line-height:1.8;color:var(--ink-2);word-break:break-word}
+.steps{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--border-strong)}
+.steps>li{border-top:1px solid var(--border-strong);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px 56px;padding:40px 0 48px}
+.steps .l,.steps .r{display:flex;flex-direction:column;gap:14px;min-width:0}.steps .r{gap:16px;padding-top:8px}
+.steps h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(28px,3vw,36px);line-height:1.1;letter-spacing:var(--ls-heading);color:var(--text-strong)}
+.steps .l p{margin:0;font-family:var(--font-reading);font-size:var(--fs-reading);line-height:var(--lh-body);color:var(--text-body);text-wrap:pretty}
+.code{margin:0;background:var(--surface-inverse);border-radius:var(--radius-2);padding:22px 24px;font:14px/1.8 var(--font-mono);color:var(--paper-1);white-space:pre-wrap;word-break:break-all}
+.steps .r p{margin:0;font-family:var(--font-mono);font-size:var(--fs-small);line-height:1.6;color:var(--text-muted)}
+.bul{list-style:none;margin:0;padding:0;border-bottom:1px solid var(--border-subtle)}
+.bul li{border-top:1px solid var(--border-subtle);padding:14px 0;display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;line-height:var(--lh-body);color:var(--text-body)}.bul li::before{content:"–";font-family:var(--font-mono);color:var(--accent)}
+code{font-family:var(--font-mono);font-size:.92em}
+
+/* dashboard: stats, filter bar, entries */
+.stats{display:flex;flex-wrap:wrap;margin-top:24px;border-top:1px solid var(--ink-1);border-bottom:1px solid var(--border-strong)}
+.stat{padding:20px 48px 20px 0;display:flex;flex-direction:column;gap:8px}
+.stat .n{font-family:var(--font-display);font-size:56px;line-height:1;letter-spacing:-0.03em;color:var(--text-strong)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:16px 0;border-bottom:1px solid var(--border-subtle)}.tools .grow{flex:1}
+input,select,textarea{font:inherit;font-size:var(--fs-ui);color:var(--text-strong);background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:var(--radius-2);padding:0 12px;height:40px;box-sizing:border-box}
+textarea{height:auto;width:100%;min-height:72px;padding:10px 12px;line-height:1.5;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--ink-1)}input::placeholder{color:var(--text-faint)}
+.card{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px 24px;border-bottom:1px solid var(--border-strong);padding:28px 0 32px}
+.card-side{display:flex;flex-direction:column;gap:6px;font-family:var(--font-mono);font-size:var(--fs-small);color:var(--text-muted);line-height:30px}
+.card-index{color:var(--accent)}
+.card h2{margin:0 0 6px;font-family:var(--font-display);font-weight:400;font-size:clamp(24px,2.4vw,30px);line-height:1.2;color:var(--text-strong);display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.meta{font-family:var(--font-mono);font-size:var(--fs-label);color:var(--text-muted);margin-bottom:10px}
+.field{margin:8px 0;max-width:72ch;font-family:var(--font-reading);font-size:var(--fs-reading);line-height:var(--lh-body);color:var(--text-body)}
+.field b{font:400 var(--fs-label) var(--font-mono);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-muted);margin-right:6px}
+.tag{display:inline-block;font-family:var(--font-mono);font-size:var(--fs-label);line-height:1.6;padding:2px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-1);margin:4px 6px 0 0;color:var(--text-body)}
+.pill{font:400 11px/1.6 var(--font-mono);letter-spacing:var(--ls-label);text-transform:uppercase;padding:2px 8px;border-radius:var(--radius-1);background:var(--surface-sunken);color:var(--text-muted);white-space:nowrap}
+.pill.shipped{background:var(--status-success-bg);color:var(--status-success)}
+.pill.in-progress,.pill.kind-personal{background:var(--accent-soft);color:var(--accent)}
+.pill.prototype,.pill.kind-diary{background:var(--status-info-bg);color:var(--status-info)}
+.cardactions{display:flex;gap:8px;margin-top:16px}
+.empty{padding:56px 0;font-family:var(--font-reading);font-style:italic;font-size:var(--fs-lead);color:var(--text-muted)}
+
+/* dialogs + edit form. margin:auto keeps showModal() dialogs centred. */
+dialog{background:var(--surface-raised);color:var(--text-body);border:1px solid var(--border-strong);border-radius:var(--radius-2);max-width:680px;width:92%;padding:28px;margin:auto;box-sizing:border-box;box-shadow:0 1px 0 var(--rule-2),0 12px 32px -12px rgba(29,26,22,.28)}
+dialog::backdrop{background:rgba(29,26,22,.45)}
+dialog h2{margin:0 0 14px;font-family:var(--font-display);font-weight:400;font-size:28px;line-height:1.15;color:var(--text-strong)}
+textarea.export{min-height:300px;font:13px/1.6 var(--font-mono)}
+.dlgactions{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
+.editform{display:flex;flex-direction:column;gap:14px}
+.editform label{display:flex;flex-direction:column;gap:6px;font:400 var(--fs-label) var(--font-mono);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-muted)}
+.editform .hint{text-transform:none;letter-spacing:0;color:var(--text-faint)}
+.editform input,.editform select,.editform textarea{font-family:var(--font-ui);font-size:var(--fs-ui);text-transform:none;letter-spacing:0}
+.editrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.editactions{display:flex;gap:8px;align-items:center;margin-top:4px}
+
+/* account */
+.kv{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--ink-1);padding-top:24px;max-width:720px}
+.kv+.kv{margin-top:24px}
+.kv h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:32px;color:var(--text-strong)}
+.tokenbox{font-family:var(--font-mono);font-size:var(--fs-ui);background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:var(--radius-2);padding:14px 16px;word-break:break-all;color:var(--text-strong)}
+.tokenbox.fresh{border-color:var(--accent);background:var(--accent-soft)}
+
+/* centred card: sign-in, signed-out, blocked, 403/404/500 */
+.authwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+.authcard{width:100%;max-width:440px;background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:var(--radius-2);padding:36px 32px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box}
+.authcard h1{margin:0;font-family:var(--font-display);font-weight:400;font-size:44px;line-height:1;letter-spacing:-0.02em;color:var(--text-strong)}
+.authcard .note{margin:0}
+.authcard .ds-btn{width:100%;margin-top:8px}
+.authcard .back{font-size:var(--fs-ui);color:var(--text-muted)}
+
+@media(max-width:700px){
+  .ds-header .in{flex-wrap:wrap;gap:10px 20px;padding-top:12px;padding-bottom:12px}
+  .ds-header .in>.ds-btn{margin-left:auto}
+  .ds-nav{order:3;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+  .card,.rows li{grid-template-columns:1fr}
+  .card-side{flex-direction:row;gap:12px}
+  .editrow{grid-template-columns:1fr}
+  .stat{padding-right:28px}.stat .n{font-size:44px}
+  .tools .grow{display:none}
+}
 `;
 
-const DS_FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">`;
+const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">`;
+
+interface Ctx {
+  email: string | null;
+  isAdmin: boolean;
+}
 
 interface DsLink {
   label: string;
@@ -184,6 +184,28 @@ function dsHeader(links: DsLink[], active: string, cta: string): string {
   </div></header>`;
 }
 
+// /connect and /self-host are reachable logged-out, so the nav has to work without an identity:
+// show only the public links + a sign-in, and hide the account-scoped links until there's a session.
+function nav(ctx: Ctx, active: string): string {
+  const links: DsLink[] = ctx.email
+    ? [
+        { label: "achievements", href: "/dashboard" },
+        { label: "not work", href: "/personal" },
+        { label: "connect", href: "/connect" },
+        { label: "self-host", href: "/self-host" },
+        { label: "account", href: "/account" },
+        ...(ctx.isAdmin ? [{ label: "admin", href: "/admin" }] : []),
+      ]
+    : [
+        { label: "connect", href: "/connect" },
+        { label: "self-host", href: "/self-host" },
+      ];
+  const cta = ctx.email
+    ? `<a class="ds-btn sec sm" href="/auth/logout">sign out</a>`
+    : `<a class="ds-btn sec sm" href="/dashboard">sign in</a>`;
+  return dsHeader(links, active, cta);
+}
+
 function dsFooter(): string {
   return `<footer class="ds-foot"><div class="in">
     <span>brag·tracker</span>
@@ -191,8 +213,8 @@ function dsFooter(): string {
   </div></footer>`;
 }
 
-function dsPage(title: string, inner: string, extraStyle = ""): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${DS_FONTS}<style>${DS_STYLE}${extraStyle}</style></head><body>${inner}</body></html>`;
+function page(title: string, inner: string, extraStyle = ""): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${FONTS}<style>${STYLE}${extraStyle}</style></head><body>${inner}</body></html>`;
 }
 
 function card(a: Achievement, actions = false): string {
@@ -203,14 +225,15 @@ function card(a: Achievement, actions = false): string {
   // Actions render only on the dashboard (actions=true), never on the read-only "not work" page.
   const actionRow = actions
     ? `<div class="cardactions">
-        <button class="btn sm" onclick="openEdit(${a.id})">edit</button>
-        <button class="btn sm danger" onclick="delCard(${a.id})">delete</button>
+        <button class="ds-btn sec sm" onclick="openEdit(${a.id})">edit</button>
+        <button class="ds-btn danger sm" onclick="delCard(${a.id})">delete</button>
       </div>`
     : "";
-  return `<div class="card" data-id="${a.id}" data-project="${esc(a.project)}">
-    <div class="card-index mono">${String(a.id).padStart(2, "0")}</div>
+  return `<article class="card" data-id="${a.id}" data-project="${esc(a.project)}">
+    <div class="card-side"><span class="card-index">${String(a.id).padStart(2, "0")}</span><span>${esc(a.occurred_on)}</span></div>
+    <div>
     <h2>${esc(a.title)} <span class="pill ${esc(a.status)}">${esc(a.status)}</span></h2>
-    <div class="meta">${esc(a.occurred_on)}${a.project ? " · " + esc(a.project) : " · unassigned"}</div>
+    <div class="meta">${a.project ? esc(a.project) : "unassigned"}</div>
     <div class="field">${esc(a.summary)}</div>
     ${a.what_i_did ? `<div class="field"><b>what</b> ${esc(a.what_i_did)}</div>` : ""}
     ${a.impact ? `<div class="field"><b>impact</b> ${esc(a.impact)}</div>` : ""}
@@ -218,7 +241,8 @@ function card(a: Achievement, actions = false): string {
     ${skills ? `<div class="field">${skills}</div>` : ""}
     ${links ? `<div class="field"><b>links</b> ${links}</div>` : ""}
     ${actionRow}
-  </div>`;
+    </div>
+  </article>`;
 }
 
 export function dashboardPage(items: Achievement[], ctx: Ctx): string {
@@ -226,49 +250,52 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
   const count = (s: string) => items.filter((a) => a.status === s).length;
   const body =
     items.length === 0
-      ? `<div class="empty">// nothing logged yet. Claude Code fills this in as you ship</div>`
+      ? `<div class="empty">Nothing logged yet. Claude Code fills this in as you ship.</div>`
       : items.map((a) => card(a, true)).join("");
 
   return page(
     "brag-tracker",
-    `${nav(ctx, "home")}
-<div class="wrap">
-  <div class="ey">your record</div>
-  <h1>Work, kept as it happens.</h1>
-  <div class="sub">A running record of the things you shipped, fixed, and figured out.</div>
+    `${nav(ctx, "achievements")}
+<main class="ds-wrap pg-app">
+  <div class="ds-head">
+    <span class="ds-kicker acc">// your record</span>
+    <h1 class="ds-h2">Work, kept <em>as it happens.</em></h1>
+    <p class="lead">A running record of the things you shipped, fixed, and figured out.</p>
+  </div>
 
   <div class="stats">
-    <div class="stat"><div class="n">${items.length}</div><div class="k">all work</div></div>
-    <div class="stat"><div class="n">${count("shipped")}</div><div class="k">shipped</div></div>
-    <div class="stat"><div class="n">${count("in-progress")}</div><div class="k">in progress</div></div>
+    <div class="stat"><span class="n">${items.length}</span><span class="ds-kicker">all work</span></div>
+    <div class="stat"><span class="n">${count("shipped")}</span><span class="ds-kicker">shipped</span></div>
+    <div class="stat"><span class="n">${count("in-progress")}</span><span class="ds-kicker">in progress</span></div>
   </div>
 
   <div class="tools">
-    <input id="q" placeholder="filter text…" oninput="applyFilter()">
-    <select id="proj" onchange="applyFilter()">
+    <input id="q" placeholder="filter text…" aria-label="filter text" oninput="applyFilter()">
+    <select id="proj" aria-label="project" onchange="applyFilter()">
       <option value="">all projects</option>
       ${projects.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}
     </select>
     <span class="grow"></span>
-    <button class="btn" onclick="doExport('resume')">résumé bullets</button>
-    <button class="btn" onclick="doExport('linkedin')">LinkedIn post</button>
+    <button class="ds-btn sec" onclick="doExport('resume')">résumé bullets</button>
+    <button class="ds-btn sec" onclick="doExport('linkedin')">LinkedIn post</button>
   </div>
-  <div class="count" id="count"></div>
-  <div id="list" style="margin-top:12px">${body}</div>
-</div>
+  <div class="count" id="count" style="margin-top:12px"></div>
+  <div id="list">${body}</div>
+</main>
+${dsFooter()}
 
 <dialog id="dlg">
   <h2 id="dlgTitle"></h2>
-  <textarea id="dlgText" readonly></textarea>
-  <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
-    <button class="btn primary" onclick="copyText()">copy</button>
-    <button class="btn" onclick="document.getElementById('dlg').close()">close</button>
+  <textarea id="dlgText" class="export" readonly></textarea>
+  <div class="editactions" style="margin-top:14px">
+    <button class="ds-btn" onclick="copyText()">copy</button>
+    <button class="ds-btn sec" onclick="document.getElementById('dlg').close()">close</button>
     <span class="count" id="copied"></span>
   </div>
 </dialog>
 
 <dialog id="editDlg">
-  <h2>// edit achievement</h2>
+  <h2>Edit achievement</h2>
   <form id="editForm" class="editform" onsubmit="return saveEdit(event)">
     <label>title<input name="title" required></label>
     <label>summary<textarea name="summary" required></textarea></label>
@@ -287,8 +314,8 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
     <label>skills <span class="hint">comma-separated</span><input name="skills"></label>
     <label>links <span class="hint">one per line, "label | url"</span><textarea name="links"></textarea></label>
     <div class="editactions">
-      <button class="btn primary" type="submit">save</button>
-      <button class="btn" type="button" onclick="document.getElementById('editDlg').close()">cancel</button>
+      <button class="ds-btn" type="submit">save</button>
+      <button class="ds-btn sec" type="button" onclick="document.getElementById('editDlg').close()">cancel</button>
       <span class="count warn" id="editErr"></span>
     </div>
   </form>
@@ -298,8 +325,8 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
   <h2 id="confirmTitle">// confirm</h2>
   <div class="note" id="confirmMsg"></div>
   <div class="dlgactions">
-    <button class="btn" id="confirmCancel">cancel</button>
-    <button class="btn primary" id="confirmOk">confirm</button>
+    <button class="ds-btn sec" id="confirmCancel">cancel</button>
+    <button class="ds-btn" id="confirmOk">confirm</button>
   </div>
 </dialog>
 
@@ -307,7 +334,7 @@ export function dashboardPage(items: Achievement[], ctx: Ctx): string {
   <h2 id="noticeTitle">// notice</h2>
   <div class="note" id="noticeMsg"></div>
   <div class="dlgactions">
-    <button class="btn primary" id="noticeOk">ok</button>
+    <button class="ds-btn" id="noticeOk">ok</button>
   </div>
 </dialog>
 
@@ -323,7 +350,7 @@ function uiConfirm(msg,opts){
     document.getElementById('confirmTitle').textContent=opts.title||'// confirm';
     document.getElementById('confirmMsg').textContent=msg;
     ok.textContent=opts.okLabel||'confirm';
-    ok.className='btn '+(opts.danger?'danger':'primary');
+    ok.className='ds-btn'+(opts.danger?' danger':'');
     function done(v){ok.onclick=null;cancel.onclick=null;d.close();resolve(v);}
     ok.onclick=function(){done(true);};
     cancel.onclick=function(){done(false);};
@@ -431,22 +458,25 @@ export function personalPage(items: Achievement[], ctx: Ctx): string {
     card(a).replace('<span class="pill ' , `<span class="pill kind-${esc(a.kind)}">${esc(a.kind)}</span> <span class="pill `);
   const body =
     items.length === 0
-      ? `<div class="empty">// nothing here. Non-work entries (personal wins, journal notes) would land here, never on your résumé</div>`
+      ? `<div class="empty">Nothing here. Non-work entries (personal wins, journal notes) would land here, never on your résumé.</div>`
       : items.map(notWorkCard).join("");
   return page(
     "brag-tracker · not work",
-    `${nav(ctx, "notwork")}
-<div class="wrap">
-  <div class="ey">// set aside</div>
-  <h1>Not work</h1>
-  <div class="sub">brag-tracker is for work achievements. These were flagged as personal or diary entries, so they stay off your résumé and LinkedIn exports.</div>
-  <div id="list" style="margin-top:16px">${body}</div>
-</div>`,
+    `${nav(ctx, "not work")}
+<main class="ds-wrap pg-app">
+  <div class="ds-head">
+    <span class="ds-kicker acc">// set aside</span>
+    <h1 class="ds-h2">Not work</h1>
+    <p class="lead">brag-tracker is for work achievements. These were flagged as personal or diary entries, so they stay off your résumé and LinkedIn exports.</p>
+  </div>
+  <div id="list" style="margin-top:32px;border-top:1px solid var(--ink-1)">${body}</div>
+</main>
+${dsFooter()}`,
   );
 }
 
 // In-app connect guide: how to point any MCP agent at this server. mcpUrl is the live
-// endpoint (from SITE_URL). Two paths — OAuth for GUI clients, static token for CLI/curl.
+// endpoint (from SITE_URL). Two paths: OAuth for GUI clients, static token for CLI/curl.
 export function connectPage(mcpUrl: string, ctx: Ctx): string {
   const agents: [string, string][] = [
     ["Claude.ai (web/desktop)", "Settings → Connectors → Add custom connector → paste the URL above"],
@@ -456,38 +486,51 @@ export function connectPage(mcpUrl: string, ctx: Ctx): string {
     ["VS Code / Windsurf", "Add an MCP server of type HTTP with the URL above"],
   ];
   const rows = agents
-    .map(([name, how]) => `<tr><td>${esc(name)}</td><td class="mono">${esc(how)}</td></tr>`)
+    .map(([name, how]) => `<li><span class="name">${esc(name)}</span><span class="how">${esc(how)}</span></li>`)
     .join("");
   return page(
     "brag-tracker · connect",
     `${nav(ctx, "connect")}
-<div class="wrap">
-  <div class="ey">// connect</div>
-  <h1>Connect your AI agent</h1>
-  <div class="sub">Point any MCP-capable agent at brag-tracker. It logs your work automatically as you ship.</div>
-
-  <div class="panel" style="margin-top:20px">
-    <div class="note">MCP server URL</div>
-    <div class="tokenbox" id="mcpUrl">${esc(mcpUrl)}</div>
-    <button class="btn" onclick="copyUrl()" style="margin-top:10px">copy URL</button>
-    <span class="count" id="copied"></span>
+<main>
+<section class="ds-wrap pg">
+  <span class="ds-kicker acc">// connect</span>
+  <h1 class="pg-h1">Connect your <em>AI agent</em></h1>
+  <p class="lead">Point any MCP-capable agent at brag-tracker. It logs your work automatically as you ship.</p>
+  <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px;border-top:1px solid var(--ink-1);padding-top:24px">
+    <span class="ds-kicker">MCP server URL</span>
+    <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap">
+      <code id="mcpUrl" style="font-size:clamp(22px,3.4vw,40px);letter-spacing:-0.01em;color:var(--text-strong);word-break:break-all">${esc(mcpUrl)}</code>
+      <button class="ds-btn lg" id="copyBtn" onclick="copyUrl()">copy URL</button>
+    </div>
   </div>
+</section>
 
-  <h1 style="font-size:16px;margin-top:26px">Option A — OAuth <span class="note" style="font-weight:400">(recommended, any client)</span></h1>
-  <div class="note">Paste the URL into your client's "add MCP server / connector" box. It sends you through Google sign-in and a one-tap approval, then stores the token itself. Nothing to copy.</div>
-  <table style="margin-top:14px">
-    <thead><tr><th>client</th><th>how to add</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>
+<section class="ds-wrap pg-sec">
+  <div class="ds-head" style="margin-bottom:36px">
+    <div class="numrow"><span class="n-big">A</span><span class="ds-kicker">// Option A</span></div>
+    <h2 class="ds-h2">OAuth <em style="color:var(--text-muted)">(recommended, any client)</em></h2>
+    <p class="reading">Paste the URL into your client’s “add MCP server / connector” box. It sends you through Google sign-in and a one-tap approval, then stores the token itself. Nothing to copy.</p>
+  </div>
+  <ul class="rows">
+    <li class="hd"><span>client</span><span>how to add</span></li>
+    ${rows}
+  </ul>
+</section>
 
-  <h1 style="font-size:16px;margin-top:26px">Option B — API token <span class="note" style="font-weight:400">(CLI / curl / scripts)</span></h1>
-  <div class="note">${ctx.email ? `Grab your token from the <a href="/account">Account</a> page` : `<a href="/dashboard">Sign in</a>, then grab your token from the Account page`}, then pass it as the bearer:</div>
-  <div class="tokenbox mono" style="margin-top:10px">claude mcp add --transport http brag-tracker ${esc(mcpUrl)} \\<br>&nbsp;&nbsp;--scope user --header "Authorization: Bearer &lt;your API token&gt;"</div>
-</div>
+<section class="inv"><div class="ds-wrap">
+  <div class="numrow"><span class="n-big">B</span><span class="ds-kicker">// Option B</span></div>
+  <h2 class="ds-h2">API token <em>(CLI / curl / scripts)</em></h2>
+  <p>${ctx.email ? `Grab your token from the <a href="/account">Account</a> page` : `<a href="/dashboard">Sign in</a>, then grab your token from the Account page`}, then pass it as the bearer:</p>
+  <pre>claude mcp add --transport http brag-tracker ${esc(mcpUrl)} \\
+  --scope user --header "Authorization: Bearer &lt;your API token&gt;"</pre>
+</div></section>
+</main>
+${dsFooter()}
 <script>
 async function copyUrl(){
-  await navigator.clipboard.writeText(document.getElementById('mcpUrl').textContent);
-  document.getElementById('copied').textContent='copied ✓';
+  var b=document.getElementById('copyBtn');
+  try{await navigator.clipboard.writeText(document.getElementById('mcpUrl').textContent);b.textContent='copied';}catch(e){b.textContent='copy failed';}
+  setTimeout(function(){b.textContent='copy URL';},1600);
 }
 </script>`,
   );
@@ -496,68 +539,63 @@ async function copyUrl(){
 // Public installation guide. It lives in the hosted Worker so the source
 // repository can remain private while the self-hosting path stays discoverable.
 export function selfHostPage(ctx: Ctx): string {
-  const publicNav = ctx.email
-    ? `<a href="/dashboard">dashboard</a><a href="/auth/logout">sign out</a>`
-    : `<a href="/">home</a><a href="/connect">connect</a><a href="/auth/google">sign in</a>`;
   return page(
     "brag-tracker · self-host",
-    `<header class="top"><div class="in">
-      <a href="/" class="brand mono" style="text-decoration:none;color:inherit">brag<span class="tick">·</span>tracker</a>
-      <span class="sp"></span>
-      <nav class="links">${publicNav}${THEME_CONTROL}</nav>
-    </div></header>
-<section class="lx-hero"><div class="wrap">
-  <div class="ey">// self-host</div>
-  <h1>Keep the whole stack on your machine.</h1>
-  <div class="sub">Run Bragger with a local SQLite database and an offline-first MCP server. Your entries, credentials, and backups stay under your control.</div>
+    `${nav(ctx, "self-host")}
+<main>
+<section class="ds-wrap pg">
+  <span class="ds-kicker acc">// self-host</span>
+  <h1 class="pg-h1">Keep the whole stack <em>on your machine.</em></h1>
+  <p class="lead">Run Bragger with a local SQLite database and an offline-first MCP server. Your entries, credentials, and backups stay under your control.</p>
+</section>
 
-  <div class="docs-grid">
-    <section class="docs-card">
-      <div class="section-tag">01 // install</div>
-      <h2>Start the published container</h2>
-      <p>Docker is the quickest path. The image includes the local dashboard, SQLite storage, MCP endpoint, review queue, and theme switcher.</p>
-      <pre class="codeblock">docker pull ghcr.io/akhileshthykkat/bragger:latest
+<section class="ds-wrap pg-sec">
+  <ol class="steps">
+    <li>
+      <div class="l"><div class="numrow"><span class="n-big">01</span><span class="ds-kicker">// install</span></div>
+        <h2>Start the published container</h2>
+        <p>Docker is the quickest path. The image includes the local dashboard, SQLite storage, MCP endpoint, review queue, and theme switcher.</p></div>
+      <div class="r"><pre class="code">docker pull ghcr.io/akhileshthykkat/bragger:latest
 docker volume create bragger_data
 docker run -d --name bragger --restart unless-stopped -p 127.0.0.1:8787:8787 -v bragger_data:/data ghcr.io/akhileshthykkat/bragger:latest</pre>
-      <div class="docs-note">Keep the port bound to loopback unless you put the service behind an authenticated reverse proxy.</div>
-    </section>
-
-    <section class="docs-card">
-      <div class="section-tag">02 // first run</div>
-      <h2>Create your local owner</h2>
-      <p>Open the setup page once. The first owner receives the bearer token exactly once.</p>
-      <pre class="codeblock">open http://127.0.0.1:8787/setup
+        <p>Keep the port bound to loopback unless you put the service behind an authenticated reverse proxy.</p></div>
+    </li>
+    <li>
+      <div class="l"><div class="numrow"><span class="n-big">02</span><span class="ds-kicker">// first run</span></div>
+        <h2>Create your local owner</h2>
+        <p>Open the setup page once. The first owner receives the bearer token exactly once.</p></div>
+      <div class="r"><pre class="code">open http://127.0.0.1:8787/setup
 curl http://127.0.0.1:8787/health</pre>
-      <div class="docs-note">The persistent database lives in the <span class="mono">bragger_data</span> Docker volume.</div>
-    </section>
+        <p>The persistent database lives in the bragger_data Docker volume.</p></div>
+    </li>
+    <li>
+      <div class="l"><div class="numrow"><span class="n-big">03</span><span class="ds-kicker">// connect</span></div>
+        <h2>Point your agent at MCP</h2>
+        <p>Use the token from setup to connect Claude Code, Cursor, VS Code, or another MCP client.</p></div>
+      <div class="r"><pre class="code">claude mcp add --transport http bragger http://127.0.0.1:8787/mcp --scope user --header "Authorization: Bearer &lt;your token&gt;"</pre>
+        <a href="/connect" style="width:fit-content">See client-specific connection examples →</a></div>
+    </li>
+    <li>
+      <div class="l"><div class="numrow"><span class="n-big">04</span><span class="ds-kicker">// operate</span></div>
+        <h2>Back up and upgrade safely</h2></div>
+      <div class="r"><ul class="bul">
+          <li><span>Keep the <code>bragger_data</code> volume in your normal backup system.</span></li>
+          <li><span>Pin a version tag for repeatable upgrades instead of using <code>latest</code>.</span></li>
+          <li><span>Run the service offline by default; outbound network access is not required.</span></li>
+          <li><span>Export your data before upgrades and keep a tested restore path.</span></li>
+        </ul>
+        <p>For Cloudflare Worker + D1, use a separate Worker name, database, and site URL from the hosted deployment.</p></div>
+    </li>
+  </ol>
+</section>
 
-    <section class="docs-card">
-      <div class="section-tag">03 // connect</div>
-      <h2>Point your agent at MCP</h2>
-      <p>Use the token from setup to connect Claude Code, Cursor, VS Code, or another MCP client.</p>
-      <pre class="codeblock">claude mcp add --transport http bragger http://127.0.0.1:8787/mcp --scope user --header "Authorization: Bearer &lt;your token&gt;"</pre>
-      <div class="docs-note"><a href="/connect">See client-specific connection examples →</a></div>
-    </section>
-
-    <section class="docs-card">
-      <div class="section-tag">04 // operate</div>
-      <h2>Back up and upgrade safely</h2>
-      <ul>
-        <li>Keep the <span class="mono">bragger_data</span> volume in your normal backup system.</li>
-        <li>Pin a version tag for repeatable upgrades instead of using <span class="mono">latest</span>.</li>
-        <li>Run the service offline by default; outbound network access is not required.</li>
-        <li>Export your data before upgrades and keep a tested restore path.</li>
-      </ul>
-      <div class="docs-note">For Cloudflare Worker + D1, use a separate Worker name, database, and site URL from the hosted deployment.</div>
-    </section>
-  </div>
-
-  <div class="panel" style="margin-top:22px">
-    <div class="section-tag">// choose your deployment</div>
-    <h2 style="font-size:20px;margin-bottom:8px">Local Docker is the default.</h2>
-    <div class="note">Your self-hosted instance keeps the same MCP workflow while making storage and runtime ownership explicit.</div>
-  </div>
-</div></section>`,
+<section class="inv"><div class="ds-wrap">
+  <span class="ds-kicker acc">// choose your deployment</span>
+  <h2>Local Docker is the default.</h2>
+  <p>Your self-hosted instance keeps the same MCP workflow while making storage and runtime ownership explicit.</p>
+</div></section>
+</main>
+${dsFooter()}`,
   );
 }
 
@@ -565,25 +603,29 @@ export function accountPage(ctx: Ctx, opts: { newToken?: string } = {}): string 
   return page(
     "brag-tracker · account",
     `${nav(ctx, "account")}
-<div class="wrap">
-  <div class="ey">// account</div>
-  <h1>Account</h1>
-  <div class="panel" style="margin-top:20px">
-    <div class="note">Signed in as</div>
+<main class="ds-wrap pg-app">
+  <div class="ds-head" style="margin-bottom:40px">
+    <span class="ds-kicker acc">// account</span>
+    <h1 class="ds-h2">Account</h1>
+  </div>
+  <div class="kv">
+    <span class="ds-kicker">Signed in as</span>
     <div class="tokenbox">${esc(ctx.email ?? "unknown")}</div>
-
-    <h1 style="font-size:16px;margin-top:22px">MCP API token</h1>
-    <div class="note">Point your Claude Code MCP client at <span class="mono">/mcp</span> with this token as the bearer. Rotating issues a new one and <span class="warn">immediately breaks the old</span>.</div>
+  </div>
+  <div class="kv">
+    <h2>MCP API token</h2>
+    <p class="reading">Point your Claude Code MCP client at <code>/mcp</code> with this token as the bearer. Rotating issues a new one and <span class="warn">immediately breaks the old</span>.</p>
     ${
       opts.newToken
-        ? `<div class="note ok">New token. Copy it now, it won't be shown again:</div><div class="tokenbox">${esc(opts.newToken)}</div>`
+        ? `<span class="ds-kicker ok">New token. Copy it now, it won't be shown again</span><div class="tokenbox fresh">${esc(opts.newToken)}</div>`
         : ""
     }
     <form method="POST" action="/account/rotate-token" onsubmit="return confirm('Rotate your API token? The current one stops working immediately.')">
-      <button class="btn" type="submit">rotate API token</button>
+      <button class="ds-btn sec" type="submit">rotate API token</button>
     </form>
   </div>
-</div>`,
+</main>
+${dsFooter()}`,
   );
 }
 
@@ -606,19 +648,10 @@ export function adminPage(users: User[], ctx: Ctx): string {
     </tr>`,
     )
     .join("");
-  const links: DsLink[] = [
-    { label: "achievements", href: "/dashboard" },
-    { label: "not work", href: "/personal" },
-    { label: "connect", href: "/connect" },
-    { label: "self-host", href: "/self-host" },
-    { label: "account", href: "/account" },
-    { label: "admin", href: "/admin" },
-  ];
-  const signOut = `<a class="ds-btn sec sm" href="/auth/logout">sign out</a>`;
 
-  return dsPage(
+  return page(
     "brag-tracker · admin",
-    `${dsHeader(links, "admin", signOut)}
+    `${nav(ctx, "admin")}
 <main class="ds-wrap" style="padding-top:72px">
   <div class="ds-head">
     <span class="ds-kicker acc">// admin</span>
@@ -662,11 +695,7 @@ tr.blocked td{opacity:.55}tr.blocked td:last-child{opacity:1}
 export function blockedPage(email: string): string {
   return page(
     "brag-tracker",
-    `<div class="panel" style="text-align:center">
-      <h1>Access removed</h1>
-      <div class="note">The account for <b>${esc(email)}</b> has been blocked by the admin.</div>
-      <a class="btn" href="/auth/logout" style="display:inline-block;margin-top:12px">sign out</a>
-    </div>`,
+    centredCard("// access removed", "Access removed", `The account for <b>${esc(email)}</b> has been blocked by the admin.`, `<a class="ds-btn sec" href="/auth/logout">sign out</a>`),
   );
 }
 
@@ -731,15 +760,6 @@ const LANDING_STYLE = `
 .lv-feat li:hover{background:var(--surface-hover)}
 .lv-feat strong{font-family:var(--font-display);font-weight:400;font-size:24px;line-height:1.2;color:var(--text-strong)}
 .lv-feat span{font-size:var(--fs-ui)}
-.lv-inv{background:var(--surface-inverse)}
-.lv-inv .ds-wrap{padding-top:96px;padding-bottom:96px;display:flex;flex-direction:column;gap:20px}
-.lv-inv h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(48px,8vw,112px);line-height:.98;letter-spacing:-0.035em;color:var(--paper-0);text-wrap:balance}
-.lv-inv p{margin:0;font-family:var(--font-reading);font-size:var(--fs-lead);color:var(--paper-2)}
-.lv-inv .b1,.lv-inv .b2{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px;border-radius:var(--radius-2);text-decoration:none;font-size:16px;font-weight:500;transition:background var(--dur-base) var(--ease-out),color var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out)}
-.lv-inv .b1{background:var(--paper-0);color:var(--ink-1)}.lv-inv .b1:hover{background:var(--accent);color:var(--paper-0)}
-.lv-inv .b2{border:1px solid var(--ink-3);color:var(--paper-0)}.lv-inv .b2:hover{border-color:var(--paper-0);color:var(--paper-0)}
-.lv-inv .note{margin-top:8px;width:fit-content;font-size:var(--fs-ui);color:var(--paper-2);text-decoration-color:var(--ink-3)}.lv-inv .note:hover{color:var(--rust-2)}
-.lv-inv + .ds-foot{margin-top:0}
 @media(max-width:700px){.lv-loop li{grid-template-columns:1fr}.lv-loop .n{font-size:64px}.lv-log li{grid-template-columns:1fr;gap:2px}}
 `;
 
@@ -785,7 +805,7 @@ export function landingPage(signedIn = false): string {
   ).join("");
   const features = LANDING_FEATURES.map((f) => `<li><strong>${esc(f.title)}</strong><span>${esc(f.body)}</span></li>`).join("");
 
-  return dsPage(
+  return page(
     "brag-tracker · proof of work, on autopilot",
     `${dsHeader(links, "", headerCta)}
 <main>
@@ -838,7 +858,7 @@ export function landingPage(signedIn = false): string {
   <ul class="lv-feat">${features}</ul>
 </section>
 
-<section class="lv-inv"><div class="ds-wrap">
+<section class="inv"><div class="ds-wrap">
   <h2>Stop losing your own work.</h2>
   <p>Sign in and let Claude Code keep the record for you.</p>
   <div class="lv-ctas" style="margin-top:8px"><a class="b1" href="${primary.href}">${primary.label} <span style="font-family:var(--font-mono)">→</span></a><a class="b2" href="/self-host">run it yourself</a></div>
@@ -862,47 +882,32 @@ export function loggedOutPage(): string {
   return page("brag-tracker · signed out", authCard("// session cleared", "Signed out", "Your session on this device is cleared.", "sign back in"));
 }
 
-// Shared centered auth card: brand, a mono terminal accent line, headline, and the
-// full-width Google button. One look for sign-in and signed-out.
-function authCard(eyebrow: string, heading: string, note: string, cta: string): string {
-  return `<div class="authwrap"><div class="authcard">
-    <div class="brand mono" style="font-size:20px">brag<span class="tick">·</span>tracker</div>
-    <div class="authline mono"><span class="c-comment">${esc(eyebrow)}</span><br><span class="c-cmd">$ auth --provider google</span></div>
+const GOOGLE_G = `<svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 10-2 13.6-5.2l-6.3-5.3C29.2 34.9 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-7.5l-6.5 5C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4 5.5l6.3 5.3C41.6 35.6 44 30.3 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg>`;
+
+// Shared centred card: brand, kicker, headline, note, then whatever action fits. One look for
+// sign-in, signed-out, blocked and the error pages. Nav-free: these can hit anyone.
+function centredCard(kicker: string, heading: string, note: string, action: string): string {
+  return `<main class="authwrap"><div class="authcard">
+    <a href="/" class="ds-brand" style="font-size:24px">brag·tracker</a>
+    <span class="ds-kicker acc">${esc(kicker)}</span>
     <h1>${esc(heading)}</h1>
-    <div class="note">${esc(note)}</div>
-    <a class="btn primary btn-lg authbtn" href="/auth/google">
-      <svg width="15" height="15" viewBox="0 0 48 48" aria-hidden="true" style="vertical-align:-2px"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.6 6.1 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 10-2 13.6-5.2l-6.3-5.3C29.2 34.9 26.7 36 24 36c-5.3 0-9.7-3.1-11.3-7.5l-6.5 5C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4 5.5l6.3 5.3C41.6 35.6 44 30.3 44 24c0-1.3-.1-2.3-.4-3.5z"/></svg>
-      ${esc(cta)}
-    </a>
-    <div class="note" style="margin-top:16px"><a href="/">back to home</a></div>
-  </div></div>`;
+    <p class="note">${note}</p>
+    ${action}
+    <a class="back" href="/">back to home</a>
+  </div></main>`;
+}
+
+function authCard(eyebrow: string, heading: string, note: string, cta: string): string {
+  return centredCard(eyebrow, heading, esc(note), `<a class="ds-btn lg" href="/auth/google">${GOOGLE_G} ${esc(cta)}</a>`);
 }
 
 // A signed-in non-admin hit an admin-only page.
 export function forbiddenPage(): string {
-  return page(
-    "brag-tracker",
-    `<div class="panel" style="text-align:center">
-      <h1>Not allowed</h1>
-      <div class="note">Admin only.</div>
-      <a class="btn" href="/" style="display:inline-block;margin-top:12px">back</a>
-    </div>`,
-  );
+  return page("brag-tracker", centredCard("// 403", "Not allowed", "Admin only.", ""));
 }
 
-// Shared centered notice used by the 404 / 500 pages. Kept nav-free: an errored or unknown
-// route may hit an unauthenticated visitor, and there's nothing to navigate anyway.
 function noticePage(title: string, code: string, heading: string, note: string): string {
-  return page(
-    title,
-    `<div class="authwrap"><div class="authcard">
-      <div class="brand mono" style="font-size:20px">brag<span class="tick">·</span>tracker</div>
-      <div class="authline mono"><span class="c-comment">// ${esc(code)}</span></div>
-      <h1>${esc(heading)}</h1>
-      <div class="note">${esc(note)}</div>
-      <div class="note" style="margin-top:16px"><a href="/">back to home</a></div>
-    </div></div>`,
-  );
+  return page(title, centredCard(`// ${code}`, heading, esc(note), ""));
 }
 
 export function notFoundPage(): string {
