@@ -53,13 +53,10 @@ h1{font-size:clamp(2.5rem,5vw,5rem);font-weight:800;letter-spacing:-.055em;line-
 .ok{color:var(--green)}
 .warn{color:var(--rust)}
 
-/* admin table */
+/* tables */
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
 th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim)}
-td.mono{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px}
-.rowactions{display:flex;gap:6px;justify-content:flex-end}
-tr.blocked td{opacity:.55}
 
 /* landing */
 .top{border-bottom:1px solid var(--line)}
@@ -68,51 +65,11 @@ tr.blocked td{opacity:.55}
 .top .links{display:flex;gap:16px;align-items:center;font-family:'SFMono-Regular',Consolas,monospace;font-size:13px}
 .top .links a{color:var(--dim)}
 .top .links a:hover{color:var(--amber);text-decoration:none}
-.cta-row{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
 .btn-lg{padding:12px 20px;font-size:14px}
 .section-tag{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;color:var(--amber-2);margin-bottom:8px}
-.band{padding:52px 0;border-top:1px dashed var(--line)}
-.band h2{font-size:23px;margin-bottom:6px}
-.band p{color:var(--dim);max-width:64ch}
 /* landing */
 .lx-hero{padding:58px 0 46px}
-.lx-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
-.lx-h1{font-size:clamp(28px,5vw,44px);line-height:1.12;margin-bottom:16px}
-.lx-hero .tagline{font-size:16.5px;color:var(--dim);max-width:52ch;line-height:1.6}
-.lx-trust{margin-top:20px;font-size:12px;color:var(--dim)}
-.lx-card{margin:0;transform:none}
-.lx-cardbody{opacity:1;transition:opacity .38s ease;min-height:232px;display:flex;flex-direction:column}
-.lx-cardbody .field:last-child{margin-top:auto;padding-top:6px}
-.lx-caption{margin-top:12px;font-size:11px;color:var(--dim);text-align:center}
-.lx-loop{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin-top:24px}
-.lx-step{background:transparent;border:1px solid var(--line);border-radius:4px;padding:18px}
-.lx-step .ln{font-family:'SFMono-Regular',Consolas,monospace;font-size:12px;color:var(--amber-2)}
-.lx-step h3{font-family:'SFMono-Regular',Consolas,monospace;font-size:15px;margin:6px 0}
-.lx-step p{font-size:13.5px;color:var(--dim);max-width:none}
-.lx-arrow{color:var(--amber);font-size:20px;display:flex;align-items:center;justify-content:center}
-.lx-ba{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center;margin-top:22px}
-.lx-bacol{background:transparent;border:1px solid var(--line);border-radius:4px;padding:16px}
-.lx-bah{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin-bottom:9px}
-.lx-raw{font-size:12.5px;line-height:1.5;color:var(--rust);word-break:break-word}
-.lx-baarrow{color:var(--amber);font-size:20px;display:flex;align-items:center;justify-content:center}
-.lx-cta{padding:62px 0;border-top:1px solid var(--line);background:var(--panel)}
-.lx-cta h2{font-size:26px}
-.lx-cta p{color:var(--dim);max-width:46ch}
 .docs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}.docs-card{border:1px solid var(--line);padding:20px;background:color-mix(in srgb,var(--panel) 42%,transparent)}.docs-card h2{font-size:17px;margin-bottom:7px}.docs-card p,.docs-card li{font-size:13.5px;color:var(--dim)}.docs-card ol,.docs-card ul{padding-left:20px;margin-top:10px}.docs-card li+li{margin-top:7px}.codeblock{display:block;overflow:auto;margin-top:12px;padding:14px;background:var(--bg);border:1px solid var(--line);color:var(--text);font:12px/1.65 'SFMono-Regular',Consolas,monospace;white-space:pre}.docs-note{font-size:12px;color:var(--dim);margin-top:12px}.docs-note a{text-decoration:underline;text-underline-offset:3px}
-@media(max-width:820px){
-  .lx-grid{grid-template-columns:1fr;gap:28px}
-  .lx-card{transform:none}
-  .lx-loop{grid-template-columns:1fr}
-  .lx-ba{grid-template-columns:1fr}
-  .lx-arrow,.lx-baarrow{transform:rotate(90deg)}
-}
-.feat{list-style:none;margin-top:22px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.feat li{font-family:'SFMono-Regular',Consolas,monospace;font-size:14px;color:var(--text);padding-left:20px;position:relative}
-.feat li::before{content:"$";position:absolute;left:0;color:var(--green)}
-.feat li span{display:block;font-family:'Inter',ui-sans-serif,system-ui,sans-serif;font-size:13.5px;color:var(--dim);margin-top:3px}
-footer.foot{border-top:1px solid var(--line);padding:24px 0;margin-top:20px;font-family:'SFMono-Regular',Consolas,monospace;font-size:12.5px;color:var(--dim)}
-footer.foot .in{max-width:960px;margin:0 auto;padding:0 20px;display:flex;gap:16px;flex-wrap:wrap}
-footer.foot .sp{flex:1}
 /* auth card (sign-in / signed-out) */
 .authwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .authcard{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:34px 30px;text-align:center}
@@ -125,7 +82,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);bo
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog h2{font-family:'SFMono-Regular',Consolas,monospace;font-size:16px;margin-bottom:10px}
 textarea{width:100%;min-height:300px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:12px;font:12.5px/1.5 'SFMono-Regular',Consolas,monospace}
-@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.lx-grid{grid-template-columns:1fr;gap:28px}.lx-loop,.lx-ba,.docs-grid{grid-template-columns:1fr}.lx-arrow,.lx-baarrow{transform:rotate(90deg)}.editrow{grid-template-columns:1fr}.theme-floating{right:14px;bottom:14px}}
+@media(max-width:700px){.nav .in{padding:13px 18px;flex-wrap:wrap;gap:12px}.nav .links{order:3;overflow:auto;width:100%;gap:18px;padding-top:10px;border-top:1px solid var(--line);font-size:11px}.wrap{padding:38px 18px 64px}.card{padding:24px 0}.card:hover{padding-left:8px}.card::before{display:none}.card-index{position:static;display:inline-block;margin-bottom:10px;font-size:1rem}.stats{margin-top:36px}.stat{padding-right:18px;margin-right:18px}.tools .grow{display:none}.tools .btn{flex:1}.docs-grid{grid-template-columns:1fr}.editrow{grid-template-columns:1fr}.theme-floating{right:14px;bottom:14px}}
 `;
 
 const FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">`;
@@ -167,6 +124,75 @@ function nav(ctx: Ctx, active: "home" | "account" | "admin" | "notwork" | "conne
 function page(title: string, inner: string): string {
   const hasThemeNav = inner.includes('class="nav"') || inner.includes('class="top"');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${THEME_BOOTSTRAP}${FONTS}<style>${STYLE}</style></head><body>${inner}${hasThemeNav ? "" : THEME_CONTROL.replace('class="theme-control"', 'class="theme-control theme-floating"')}${THEME_SCRIPT}</body></html>`;
+}
+
+// Design system v2 (claude.ai/design "Bragger Landing v2"): paper/ink/rust tokens copied verbatim
+// from the DS tokens/*.css, its React components (SiteHeader, Kicker, Button, SiteFooter) ported to
+// plain classes since the worker renders strings. Light-only, like the design.
+const DS_STYLE = `
+:root{--paper-0:#fffdf8;--paper-1:#faf7f0;--paper-2:#f3eee3;--paper-3:#ebe4d5;--rule-1:#e4dccb;--rule-2:#cfc4ae;--ink-1:#1d1a16;--ink-2:#4a443b;--ink-3:#6f675b;--ink-4:#9a917f;--rust-1:#f4e2d7;--rust-2:#e2b49a;--rust-3:#b4441f;--rust-4:#8f3417;--green-3:#2f6b3f;--green-1:#e1ecdf;--red-3:#9b2c2c;--red-1:#f3dcd8;
+--surface-page:var(--paper-1);--surface-raised:var(--paper-0);--surface-sunken:var(--paper-2);--surface-hover:var(--paper-2);--surface-inverse:var(--ink-1);--text-strong:var(--ink-1);--text-body:var(--ink-2);--text-muted:var(--ink-3);--text-faint:var(--ink-4);--text-link:var(--ink-1);--text-link-hover:var(--rust-3);--border-subtle:var(--rule-1);--border-strong:var(--rule-2);--accent:var(--rust-3);--accent-hover:var(--rust-4);--accent-soft:var(--rust-1);--focus-ring:var(--rust-3);--status-success:var(--green-3);--status-success-bg:var(--green-1);--status-danger:var(--red-3);--status-danger-bg:var(--red-1);
+--font-serif:"Newsreader",Georgia,"Times New Roman",serif;--font-sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;--font-display:var(--font-serif);--font-reading:var(--font-serif);--font-ui:var(--font-sans);
+--fs-lead:21px;--fs-reading:19px;--fs-body:16px;--fs-ui:15px;--fs-small:13px;--fs-label:12px;--lh-body:1.55;--ls-heading:-0.01em;--ls-label:0.08em;
+--container-page:1120px;--gutter:24px;--space-9:96px;--radius-1:2px;--radius-2:4px;
+--ease-out:cubic-bezier(.2,.7,.2,1);--dur-base:180ms;--dur-slow:320ms;--focus-outline:2px solid var(--focus-ring);--focus-offset:2px;color-scheme:light}
+/* page tint from the design's helmet override */
+:root{--paper-1:#f3eee3;--paper-2:#ebe4d5}
+html{scroll-behavior:smooth;background:var(--surface-page);color:var(--text-body);font-family:var(--font-ui);font-size:var(--fs-body);line-height:var(--lh-body);-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;background:var(--surface-page)}
+a{color:var(--text-link);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--text-link-hover);text-decoration-color:currentColor}
+::selection{background:var(--accent-soft);color:var(--ink-1)}
+:focus-visible{outline:var(--focus-outline);outline-offset:var(--focus-offset)}
+.ds-header{position:sticky;top:0;z-index:10;background:color-mix(in oklab,var(--paper-1) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--border-subtle)}
+.ds-header .in{max-width:var(--container-page);margin:0 auto;padding:0 var(--gutter);min-height:60px;display:flex;align-items:center;gap:28px}
+.ds-brand{font-family:var(--font-display);font-size:20px;color:var(--text-strong);text-decoration:none;letter-spacing:-0.01em;white-space:nowrap}
+.ds-nav{display:flex;gap:20px;flex:1;flex-wrap:wrap}
+.ds-nav a{font-size:14px;color:var(--text-muted);text-decoration:none;text-underline-offset:6px;text-decoration-color:var(--accent);text-decoration-thickness:2px}
+.ds-nav a:hover{color:var(--text-strong)}.ds-nav a.on{color:var(--text-strong);text-decoration:underline}
+.ds-kicker{display:flex;align-items:baseline;gap:10px;font-family:var(--font-mono);font-size:var(--fs-label);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-muted)}.ds-kicker.acc{color:var(--accent)}
+.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;font:500 15px/1 var(--font-ui);letter-spacing:-0.005em;background:var(--ink-1);color:var(--paper-1);border:1px solid var(--ink-1);border-radius:var(--radius-2);text-decoration:none;cursor:pointer;white-space:nowrap;transition:background var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out),color var(--dur-base) var(--ease-out)}
+.ds-btn:hover{background:var(--accent);border-color:var(--accent);color:var(--paper-1)}.ds-btn:active{transform:translateY(1px)}
+.ds-btn.sec{background:transparent;color:var(--ink-1);border-color:var(--border-strong)}.ds-btn.sec:hover{background:var(--surface-hover);border-color:var(--ink-1);color:var(--ink-1)}
+.ds-btn.danger{background:transparent;color:var(--status-danger);border-color:color-mix(in oklab,var(--status-danger) 45%,var(--border-strong))}.ds-btn.danger:hover{background:var(--status-danger-bg);border-color:var(--status-danger);color:var(--status-danger)}
+.ds-btn.sm{height:32px;padding:0 12px;font-size:13px}.ds-btn.lg{height:48px;padding:0 20px;font-size:16px}
+.ds-btn .g{font-family:var(--font-mono);transition:transform var(--dur-base) var(--ease-out)}.ds-btn:hover .g{transform:translateX(2px)}
+.ds-foot{border-top:1px solid var(--border-subtle);margin-top:var(--space-9)}
+.ds-foot .in{max-width:var(--container-page);margin:0 auto;padding:28px var(--gutter) 40px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-family:var(--font-mono);font-size:12px;color:var(--text-muted)}
+.ds-foot nav{display:flex;gap:16px}.ds-foot a{color:var(--text-muted)}
+.ds-wrap{max-width:var(--container-page);margin:0 auto;padding:0 var(--gutter)}
+.ds-h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(38px,5.4vw,72px);line-height:1;letter-spacing:-0.03em;color:var(--text-strong)}
+.ds-head{display:flex;flex-direction:column;gap:16px}
+.ds-mono{font-family:var(--font-mono);font-size:var(--fs-small);color:var(--text-muted)}
+`;
+
+const DS_FONTS = `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&family=Geist:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">`;
+
+interface DsLink {
+  label: string;
+  href: string;
+}
+
+function dsHeader(links: DsLink[], active: string, cta: string): string {
+  const items = links
+    .map((l) => `<a href="${esc(l.href)}"${l.label === active ? ' class="on" aria-current="page"' : ""}>${esc(l.label)}</a>`)
+    .join("");
+  return `<header class="ds-header"><div class="in">
+    <a href="/" class="ds-brand">brag·tracker</a>
+    <nav class="ds-nav">${items}</nav>
+    ${cta}
+  </div></header>`;
+}
+
+function dsFooter(): string {
+  return `<footer class="ds-foot"><div class="in">
+    <span>brag·tracker</span>
+    <nav><a href="/self-host">self-host</a><a href="/connect">connect</a></nav>
+  </div></footer>`;
+}
+
+function dsPage(title: string, inner: string, extraStyle = ""): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>${DS_FONTS}<style>${DS_STYLE}${extraStyle}</style></head><body>${inner}</body></html>`;
 }
 
 function card(a: Achievement, actions = false): string {
@@ -565,34 +591,49 @@ export function adminPage(users: User[], ctx: Ctx): string {
   const rows = users
     .map(
       (u) => `<tr class="${u.blocked ? "blocked" : ""}" data-id="${u.id}">
-      <td class="mono">${u.id}</td>
+      <td class="m">${u.id}</td>
       <td>${esc(u.name)}</td>
-      <td class="mono">${esc(u.email)}</td>
-      <td class="mono">${u.blocked ? '<span class="warn">blocked</span>' : "active"}</td>
-      <td><div class="rowactions">
+      <td class="m">${esc(u.email)}</td>
+      <td><span class="st ${u.blocked ? "off" : "ok"}">${u.blocked ? "blocked" : "active"}</span></td>
+      <td><div class="acts">
         ${
           u.blocked
-            ? `<button class="btn sm" onclick="act(${u.id},'unblock')">unblock</button>`
-            : `<button class="btn sm" onclick="act(${u.id},'block')">block</button>`
+            ? `<button class="ds-btn sec sm" onclick="act(${u.id},'unblock')">unblock</button>`
+            : `<button class="ds-btn sec sm" onclick="act(${u.id},'block')">block</button>`
         }
-        <button class="btn sm danger" onclick="del(${u.id},'${esc(u.email)}')">delete</button>
+        <button class="ds-btn danger sm" data-email="${esc(u.email)}" onclick="del(${u.id},this.dataset.email)">delete</button>
       </div></td>
     </tr>`,
     )
     .join("");
+  const links: DsLink[] = [
+    { label: "achievements", href: "/dashboard" },
+    { label: "not work", href: "/personal" },
+    { label: "connect", href: "/connect" },
+    { label: "self-host", href: "/self-host" },
+    { label: "account", href: "/account" },
+    { label: "admin", href: "/admin" },
+  ];
+  const signOut = `<a class="ds-btn sec sm" href="/auth/logout">sign out</a>`;
 
-  return page(
+  return dsPage(
     "brag-tracker · admin",
-    `${nav(ctx, "admin")}
-<div class="wrap">
-  <div class="ey">// admin</div>
-  <h1>Users</h1>
-  <div class="sub">Block keeps them out; delete purges the account and every achievement.</div>
-  <table>
-    <thead><tr><th>id</th><th>name</th><th>email</th><th>status</th><th></th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>
-</div>
+    `${dsHeader(links, "admin", signOut)}
+<main class="ds-wrap" style="padding-top:72px">
+  <div class="ds-head">
+    <span class="ds-kicker acc">// admin</span>
+    <h1 class="ds-h2">Users</h1>
+    <p style="margin:0;font-family:var(--font-reading);font-size:var(--fs-lead);color:var(--text-body)">Block keeps them out; delete purges the account and every achievement.</p>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>id</th><th>name</th><th>email</th><th>status</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>
+  <p class="ds-mono" style="margin-top:14px">${users.length} ${users.length === 1 ? "user" : "users"} · signed in as ${esc(ctx.email ?? "")}</p>
+</main>
+${dsFooter()}
 <script>
 async function act(id,what){
   const r=await fetch('/admin/users/'+id+'/'+what,{method:'POST'});
@@ -604,6 +645,16 @@ async function del(id,email){
   if(r.ok)location.reload();else alert('failed: '+r.status);
 }
 </script>`,
+    `.tw{overflow-x:auto;margin-top:40px}
+table{width:100%;border-collapse:collapse;font-size:var(--fs-ui)}
+th{text-align:left;padding:12px 10px;border-bottom:1px solid var(--ink-1);font:400 var(--fs-label) var(--font-mono);letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--text-muted)}
+td{padding:14px 10px;border-bottom:1px solid var(--border-subtle);color:var(--text-body);vertical-align:middle}
+tbody tr{transition:background var(--dur-base) var(--ease-out)}tbody tr:hover{background:var(--surface-hover)}
+td.m{font-family:var(--font-mono);font-size:var(--fs-small)}
+tr.blocked td{opacity:.55}tr.blocked td:last-child{opacity:1}
+.st{font:var(--fs-label) var(--font-mono);padding:3px 8px;border-radius:var(--radius-1);text-transform:uppercase;letter-spacing:var(--ls-label)}
+.st.ok{color:var(--status-success);background:var(--status-success-bg)}.st.off{color:var(--status-danger);background:var(--status-danger-bg)}
+.acts{display:flex;gap:8px;justify-content:flex-end}`,
   );
 }
 
@@ -621,115 +672,182 @@ export function blockedPage(email: string): string {
 
 // Public product intro shown at "/" when signed out. Doubles as the sign-in entry point,
 // so typing a URL after logout lands here (never silently re-auths via Google SSO).
+const LANDING_ENTRIES = [
+  { date: "2026-02-03", area: "Platform", title: "Cut CI time from 22 to 9 minutes" },
+  { date: "2026-03-18", area: "Payments", title: "Idempotency keys on payment webhooks" },
+  { date: "2026-05-12", area: "Payments", title: "Zero-downtime schema migration shipped" },
+  { date: "2026-07-29", area: "Search", title: "Moved indexing onto a background queue" },
+  { date: "2026-09-10", area: "Team", title: "Onboarded two backend engineers" },
+  { date: "2026-11-21", area: "Reliability", title: "Wrote the checkout incident runbook" },
+];
+const LANDING_LOOP = [
+  { n: "01", title: "Connect", body: "Add the MCP server to Claude Code with your token. One command." },
+  { n: "02", title: "Just work", body: "Claude logs each achievement as you ship it. Nothing typed by hand." },
+  { n: "03", title: "Export", body: "Pull résumé bullets or a LinkedIn post whenever you need them." },
+];
+const LANDING_FEATURES = [
+  { title: "Zero manual logging", body: "The model writes each entry as work completes. The step that always got skipped is gone." },
+  { title: "Private per user", body: "Every achievement is scoped to your account. Nobody sees anyone else's." },
+  { title: "Résumé and LinkedIn export", body: "Copy ready-to-paste bullets or a narrative post in one click." },
+  { title: "Sanitized by design", body: "Entries stay generalized, showing skill without leaking proprietary internals." },
+  { title: "Google sign-in", body: "Session identity is a signed cookie, so it cannot be forged." },
+  { title: "Your token, your control", body: "Rotate your MCP token any time from the account page." },
+];
+
+const LANDING_STYLE = `
+.lv-hero{padding-top:72px;padding-bottom:96px;display:flex;flex-direction:column;gap:56px}
+.lv-h1{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(52px,8.6vw,124px);line-height:.96;letter-spacing:-0.035em;color:var(--text-strong);text-wrap:balance}
+.lv-h1 em{font-style:italic;color:var(--accent)}
+.lv-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:48px;align-items:start}
+.lv-col{display:flex;flex-direction:column;gap:14px}
+.lv-colhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.lv-meta{font-family:var(--font-mono);font-size:var(--fs-label);color:var(--text-muted)}
+.lv-paper{background:var(--paper-0);border:1px solid var(--border-strong);border-radius:var(--radius-1);padding:28px 28px 20px;display:flex;flex-direction:column;gap:18px;min-height:470px;box-sizing:border-box}
+.lv-paper h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:32px;line-height:1.15;letter-spacing:var(--ls-heading);color:var(--text-strong)}
+.lv-lines{flex:1;min-height:250px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 39px,var(--rule-1) 39px,var(--rule-1) 40px);font-family:var(--font-reading);font-style:italic;font-size:22px;line-height:40px;color:var(--ink-3)}
+.lv-caret{display:inline-block;width:2px;height:24px;vertical-align:-4px;margin-left:2px;background:var(--ink-1)}
+.lv-paperfoot{display:flex;justify-content:space-between;border-top:1px solid var(--border-subtle);padding-top:12px}
+.lv-log{list-style:none;margin:0;padding:0;border-top:1px solid var(--ink-1);min-height:470px}
+.lv-log li{display:grid;grid-template-columns:108px minmax(0,1fr);gap:16px;padding:16px 10px;border-bottom:1px solid var(--border-subtle);transition:background var(--dur-slow) var(--ease-out)}
+.lv-log li.fresh{background:var(--accent-soft)}.lv-log li[hidden]{display:none}
+.lv-log .d{font-family:var(--font-mono);font-size:var(--fs-small);color:var(--text-muted);line-height:26px}
+.lv-log .t{display:block;font-family:var(--font-display);font-size:21px;line-height:26px;color:var(--text-strong)}
+.lv-pitch{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:32px 48px;align-items:end;border-top:1px solid var(--border-strong);padding-top:40px}
+.lv-pitch p{margin:0;font-family:var(--font-reading);font-size:var(--fs-lead);line-height:var(--lh-body);color:var(--text-body);text-wrap:pretty}
+.lv-ctas{display:flex;gap:12px;flex-wrap:wrap}
+.lv-sec{padding-bottom:112px}
+.lv-loop{list-style:none;margin:24px 0 0;padding:0;border-bottom:1px solid var(--border-strong)}
+.lv-loop li{border-top:1px solid var(--border-strong);display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) minmax(0,1.4fr);gap:8px 32px;align-items:baseline;padding:28px 0}
+.lv-loop .n{font-family:var(--font-display);font-style:italic;font-size:88px;line-height:.85;letter-spacing:-0.04em;color:var(--accent)}
+.lv-loop h3{margin:0;font-family:var(--font-display);font-weight:400;font-size:32px;color:var(--text-strong)}
+.lv-loop p,.lv-feat span{margin:0;line-height:var(--lh-body);color:var(--text-body)}
+.lv-loop p{font-family:var(--font-reading);font-size:var(--fs-reading)}
+.lv-ba{display:flex;flex-direction:column;gap:28px;max-width:960px;margin-top:48px}
+.lv-ba code{font-family:var(--font-mono);font-size:clamp(16px,1.8vw,22px);line-height:1.6;color:var(--ink-3);word-break:break-word}
+.lv-ba .out{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--ink-1);padding-top:20px}
+.lv-ba .out p{margin:0;font-family:var(--font-reading);font-style:italic;font-size:clamp(28px,3.6vw,46px);line-height:1.2;letter-spacing:-0.01em;color:var(--text-strong);text-wrap:pretty}
+.lv-feat{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));border-top:1px solid var(--border-strong);border-left:1px solid var(--border-subtle)}
+.lv-feat li{border-right:1px solid var(--border-subtle);border-bottom:1px solid var(--border-subtle);padding:28px 24px 32px;display:flex;flex-direction:column;gap:10px;transition:background var(--dur-base) var(--ease-out)}
+.lv-feat li:hover{background:var(--surface-hover)}
+.lv-feat strong{font-family:var(--font-display);font-weight:400;font-size:24px;line-height:1.2;color:var(--text-strong)}
+.lv-feat span{font-size:var(--fs-ui)}
+.lv-inv{background:var(--surface-inverse)}
+.lv-inv .ds-wrap{padding-top:96px;padding-bottom:96px;display:flex;flex-direction:column;gap:20px}
+.lv-inv h2{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(48px,8vw,112px);line-height:.98;letter-spacing:-0.035em;color:var(--paper-0);text-wrap:balance}
+.lv-inv p{margin:0;font-family:var(--font-reading);font-size:var(--fs-lead);color:var(--paper-2)}
+.lv-inv .b1,.lv-inv .b2{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 20px;border-radius:var(--radius-2);text-decoration:none;font-size:16px;font-weight:500;transition:background var(--dur-base) var(--ease-out),color var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out)}
+.lv-inv .b1{background:var(--paper-0);color:var(--ink-1)}.lv-inv .b1:hover{background:var(--accent);color:var(--paper-0)}
+.lv-inv .b2{border:1px solid var(--ink-3);color:var(--paper-0)}.lv-inv .b2:hover{border-color:var(--paper-0);color:var(--paper-0)}
+.lv-inv .note{margin-top:8px;width:fit-content;font-size:var(--fs-ui);color:var(--paper-2);text-decoration-color:var(--ink-3)}.lv-inv .note:hover{color:var(--rust-2)}
+.lv-inv + .ds-foot{margin-top:0}
+@media(max-width:700px){.lv-loop li{grid-template-columns:1fr}.lv-loop .n{font-size:64px}.lv-log li{grid-template-columns:1fr;gap:2px}}
+`;
+
+// Port of the design's DCLogic: types a vague self-review on the left while Claude's
+// log fills in on the right. Server HTML is the finished state, so no-JS and
+// reduced-motion visitors see all six entries.
+const LANDING_SCRIPT = `<script>(function(){
+if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var P='I think I… worked on payments? There was a migration in spring. Maybe.',L=P.length;
+var rows=[].slice.call(document.querySelectorAll('[data-entry]')),N=rows.length,STEP=22,CYCLE=N*STEP+70;
+var typed=document.getElementById('lvTyped'),caret=document.getElementById('lvCaret'),words=document.getElementById('lvWords'),count=document.getElementById('lvCount');
+if(!typed||!N)return;
+var t=0;
+function tick(){
+  var tc=t%(L*3+50),n=tc<L*2?Math.floor(tc/2):tc<L*2+30?L:tc<L*3+30?L-(tc-L*2-30):0;
+  var s=P.slice(0,Math.max(0,n)).trim();
+  typed.textContent=P.slice(0,Math.max(0,n));
+  words.textContent=s?s.split(/\\s+/).length:0;
+  caret.style.opacity=Math.floor(t/7)%2;
+  var ec=t%CYCLE,c=Math.min(N,Math.floor(ec/STEP)+1),fresh=ec%STEP<10&&ec<N*STEP;
+  count.textContent=c;
+  rows.forEach(function(r,i){r.hidden=i>=c;r.classList.toggle('fresh',i===c-1&&fresh);});
+  t++;
+}
+tick();setInterval(tick,70);
+})();</script>`;
+
 export function landingPage(signedIn = false): string {
-  const navRight = signedIn
-    ? `<a href="/dashboard">dashboard</a><a href="/self-host">self-host</a><a href="/auth/logout">sign out</a>`
-    : `<a href="#loop">how</a><a href="/self-host">self-host</a><a href="/auth/google">sign in</a>`;
-  const primaryCta = signedIn
-    ? `<a class="btn primary btn-lg" href="/dashboard">open dashboard</a>`
-    : `<a class="btn primary btn-lg" href="/auth/google">sign in with Google</a>`;
-  return page(
+  const links: DsLink[] = signedIn
+    ? [{ label: "dashboard", href: "/dashboard" }, { label: "self-host", href: "/self-host" }, { label: "sign out", href: "/auth/logout" }]
+    : [{ label: "how", href: "#loop" }, { label: "self-host", href: "/self-host" }];
+  const headerCta = signedIn
+    ? `<a class="ds-btn sec sm" href="/dashboard">dashboard</a>`
+    : `<a class="ds-btn sec sm" href="/auth/google">sign in</a>`;
+  const primary = signedIn
+    ? { label: "open dashboard", href: "/dashboard" }
+    : { label: "sign in with Google", href: "/auth/google" };
+  const entries = LANDING_ENTRIES.map(
+    (e) => `<li data-entry><span class="d">${e.date}</span><div><span class="t">${esc(e.title)}</span><span class="lv-meta">${esc(e.area)} · logged by Claude</span></div></li>`,
+  ).join("");
+  const loop = LANDING_LOOP.map(
+    (s) => `<li><span class="n">${s.n}</span><h3>${esc(s.title)}</h3><p>${esc(s.body)}</p></li>`,
+  ).join("");
+  const features = LANDING_FEATURES.map((f) => `<li><strong>${esc(f.title)}</strong><span>${esc(f.body)}</span></li>`).join("");
+
+  return dsPage(
     "brag-tracker · proof of work, on autopilot",
-    `<header class="top"><div class="in">
-      <span class="brand mono">brag<span class="tick">·</span>tracker</span>
-      <span class="sp"></span>
-      <nav class="links">${navRight}${THEME_CONTROL}</nav>
-    </div></header>
-
-    <section class="lx-hero"><div class="wrap lx-grid">
-      <div>
-        <div class="ey">// proof of work, on autopilot</div>
-        <h1 class="lx-h1">Your wins, written<br>down as they happen.</h1>
-        <p class="tagline">You ship all year and forget most of it by review season. brag-tracker lets Claude Code record each win the moment it lands, then hands it back as résumé-ready lines. You never write a status update again.</p>
-        <div class="cta-row">${primaryCta}<a class="btn btn-lg" href="#loop">see the loop</a></div>
-        <div class="lx-trust mono">google sign-in · private per user · export anytime</div>
+    `${dsHeader(links, "", headerCta)}
+<main>
+<section class="ds-wrap lv-hero">
+  <div class="ds-head" style="gap:24px">
+    <span class="ds-kicker acc">// proof of work, on autopilot</span>
+    <h1 class="lv-h1">Your wins, written <em>down as they happen.</em></h1>
+  </div>
+  <div class="lv-two">
+    <div class="lv-col">
+      <div class="lv-colhead"><span class="ds-kicker">Without it · review season</span><span class="lv-meta" style="color:var(--text-faint)">due Friday</span></div>
+      <div class="lv-paper">
+        <span class="ds-mono">Self-review · FY 2026 · question 1 of 1</span>
+        <h2>What did you accomplish this year?</h2>
+        <div class="lv-lines"><span id="lvTyped"></span><span id="lvCaret" class="lv-caret"></span></div>
+        <div class="lv-paperfoot lv-meta"><span><span id="lvWords">0</span> words</span><span>draft · not saved</span></div>
       </div>
-      <div>
-        <div class="card lx-card"><div id="lxBody" class="lx-cardbody">
-          <h2>Zero-downtime schema migration <span class="pill shipped">shipped</span></h2>
-          <div class="meta">2026-05-12 · Payments</div>
-          <div class="field">Moved a 40M-row table to a new schema behind a dual-write toggle, with no downtime.</div>
-          <div class="field"><b>impact</b> Cut read latency about 35% and unblocked the new billing flow.</div>
-          <div class="field"><span class="tag">Postgres</span><span class="tag">Migrations</span><span class="tag">Backfills</span></div>
-        </div></div>
-        <div class="lx-caption mono">// sample entries, the way Claude logs them</div>
-      </div>
-      <script>
-        var S=[
-          {t:'Zero-downtime schema migration',st:'shipped',d:'2026-05-12',p:'Payments',s:'Moved a 40M-row table to a new schema behind a dual-write toggle, with no downtime.',i:'Cut read latency about 35% and unblocked the new billing flow.',g:['Postgres','Migrations','Backfills']},
-          {t:'Realtime presence in the editor',st:'in-progress',d:'2026-06-03',p:'Editor',s:'Added live cursors and presence over WebSockets with a room per document.',i:'Multiplayer editing now feels instant for dozens of concurrent users.',g:['WebSockets','Durable Objects','CRDT']},
-          {t:'Halved the CI pipeline',st:'shipped',d:'2026-04-21',p:'Platform',s:'Parallelized the test suite and cached dependencies across jobs.',i:'Dropped CI from 18 to 8 minutes, faster merges for the whole team.',g:['CI/CD','Caching','DX']},
-          {t:'Realtime fraud scoring',st:'prototype',d:'2026-07-01',p:'Risk',s:'Built a streaming feature pipeline that scores each transaction as it lands.',i:'Caught three times more fraud in a shadow test with no added latency.',g:['Python','Streaming','ML']}
-        ];
-        (function(){
-          var el=document.getElementById('lxBody');
-          if(!el)return;
-          function render(x){
-            var tags=x.g.map(function(v){return '<span class="tag">'+v+'</span>';}).join('');
-            return '<h2>'+x.t+' <span class="pill '+x.st+'">'+x.st+'</span></h2>'+
-              '<div class="meta">'+x.d+' · '+x.p+'</div>'+
-              '<div class="field">'+x.s+'</div>'+
-              '<div class="field"><b>impact</b> '+x.i+'</div>'+
-              '<div class="field">'+tags+'</div>';
-          }
-          if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-          var i=0;
-          setInterval(function(){
-            el.style.opacity='0';
-            setTimeout(function(){i=(i+1)%S.length;el.innerHTML=render(S[i]);el.style.opacity='1';},380);
-          },3600);
-        })();
-      </script>
-    </div></section>
+    </div>
+    <div class="lv-col">
+      <div class="lv-colhead"><span class="ds-kicker acc">With brag-tracker</span><span class="lv-meta"><span id="lvCount">${LANDING_ENTRIES.length}</span> entries logged</span></div>
+      <ol class="lv-log">${entries}</ol>
+      <span class="ds-mono">// sample entries, the way Claude logs them</span>
+    </div>
+  </div>
+  <div class="lv-pitch">
+    <p>You ship all year and forget most of it by review season. brag-tracker lets Claude Code record each win the moment it lands, then hands it back as résumé-ready lines. You never write a status update again.</p>
+    <div class="lv-col">
+      <div class="lv-ctas"><a class="ds-btn lg" href="${primary.href}">${primary.label} <span class="g" aria-hidden="true">→</span></a><a class="ds-btn sec lg" href="#loop">see the loop</a></div>
+      <span class="ds-mono">google sign-in · private per user · export anytime</span>
+    </div>
+  </div>
+</section>
 
-    <section class="band" id="loop"><div class="wrap">
-      <div class="section-tag">// the loop</div>
-      <h2>Set it up once. Then it runs itself.</h2>
-      <div class="lx-loop">
-        <div class="lx-step"><span class="ln">01</span><h3>Connect</h3><p>Add the MCP server to Claude Code with your token. One command.</p></div>
-        <div class="lx-arrow mono">→</div>
-        <div class="lx-step"><span class="ln">02</span><h3>Just work</h3><p>Claude logs each achievement as you ship it. Nothing typed by hand.</p></div>
-        <div class="lx-arrow mono">→</div>
-        <div class="lx-step"><span class="ln">03</span><h3>Export</h3><p>Pull résumé bullets or a LinkedIn post whenever you need them.</p></div>
-      </div>
-    </div></section>
+<section id="loop" class="ds-wrap lv-sec" style="scroll-margin-top:80px">
+  <div class="ds-head"><span class="ds-kicker">// the loop</span><h2 class="ds-h2">Set it up once. Then it runs itself.</h2></div>
+  <ol class="lv-loop">${loop}</ol>
+</section>
 
-    <section class="band"><div class="wrap">
-      <div class="section-tag">// raw work to résumé</div>
-      <h2>It writes the polished version for you.</h2>
-      <div class="lx-ba">
-        <div class="lx-bacol"><div class="lx-bah mono">what you actually did</div><div class="lx-raw mono">git commit -m "add idempotency keys + retry backoff to payment webhooks"</div></div>
-        <div class="lx-baarrow mono">→</div>
-        <div class="lx-bacol"><div class="lx-bah mono">what lands on your résumé</div><div class="field" style="margin:0">Hardened the payment webhook pipeline with idempotency keys and bounded retries, removing duplicate charges when providers retry.</div></div>
-      </div>
-    </div></section>
+<section class="ds-wrap lv-sec">
+  <div class="ds-head"><span class="ds-kicker">// raw work to résumé</span><h2 class="ds-h2">It writes the polished version for you.</h2></div>
+  <div class="lv-ba">
+    <div class="lv-col" style="gap:10px"><span class="ds-mono">what you actually did</span><code>git commit -m "add idempotency keys + retry backoff to payment webhooks"</code></div>
+    <span aria-hidden="true" style="font-family:var(--font-mono);font-size:40px;line-height:1;color:var(--accent)">↓</span>
+    <div class="out"><span class="ds-mono" style="color:var(--accent)">what lands on your résumé</span><p>Hardened the payment webhook pipeline with idempotency keys and bounded retries, removing duplicate charges when providers retry.</p></div>
+  </div>
+</section>
 
-    <section class="band"><div class="wrap">
-      <div class="section-tag">// why it sticks</div>
-      <h2>Built to actually get used.</h2>
-      <ul class="feat">
-        <li>Zero manual logging<span>The model writes each entry as work completes. The step that always got skipped is gone.</span></li>
-        <li>Private per user<span>Every achievement is scoped to your account. Nobody sees anyone else's.</span></li>
-        <li>Résumé and LinkedIn export<span>Copy ready-to-paste bullets or a narrative post in one click.</span></li>
-        <li>Sanitized by design<span>Entries stay generalized, showing skill without leaking proprietary internals.</span></li>
-        <li>Google sign-in<span>Session identity is a signed cookie, so it cannot be forged.</span></li>
-        <li>Your token, your control<span>Rotate your MCP token any time from the account page.</span></li>
-      </ul>
-    </div></section>
+<section class="ds-wrap lv-sec">
+  <div class="ds-head"><span class="ds-kicker">// why it sticks</span><h2 class="ds-h2">Built to actually get used.</h2></div>
+  <ul class="lv-feat">${features}</ul>
+</section>
 
-    <section class="lx-cta"><div class="wrap" style="text-align:center">
-      <h2>Stop losing your own work.</h2>
-      <p style="margin:6px auto 0">Sign in and let Claude Code keep the record for you.</p>
-      <div style="margin-top:22px;display:flex;justify-content:center;gap:10px;flex-wrap:wrap">${primaryCta}<a class="btn btn-lg" href="/self-host">run it yourself</a></div>
-      <div class="docs-note" style="margin-top:14px"><a href="/self-host">Want to keep your data on your own machine? Read the self-hosting guide →</a></div>
-    </div></section>
-
-    <footer class="foot"><div class="in">
-      <span>brag<span class="tick" style="color:var(--amber)">·</span>tracker</span>
-      <a href="/self-host">self-host</a>
-      <a href="/connect">connect</a>
-      <span class="sp"></span>
-    </div></footer>`,
+<section class="lv-inv"><div class="ds-wrap">
+  <h2>Stop losing your own work.</h2>
+  <p>Sign in and let Claude Code keep the record for you.</p>
+  <div class="lv-ctas" style="margin-top:8px"><a class="b1" href="${primary.href}">${primary.label} <span style="font-family:var(--font-mono)">→</span></a><a class="b2" href="/self-host">run it yourself</a></div>
+  <a class="note" href="/self-host">Want to keep your data on your own machine? Read the self-hosting guide →</a>
+</div></section>
+</main>
+${dsFooter()}
+${LANDING_SCRIPT}`,
+    LANDING_STYLE,
   );
 }
 
