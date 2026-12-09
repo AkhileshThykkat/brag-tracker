@@ -4,6 +4,16 @@ A **multi-tenant** achievement tracker so you never forget what you built. Claud
 
 Nothing is entered by hand. As work gets done, Claude Code calls the `log_achievement` MCP tool, which writes (scoped to your user) to a Cloudflare Worker backed by a D1 (SQLite) database. **Open signup:** anyone who signs in with Google gets their own private tenant. One admin can block or delete accounts.
 
+## Highlights
+
+- **A spec-compliant OAuth 2.1 authorization server inside a Cloudflare Worker**: dynamic client registration, PKCE, and RFC 8414 / RFC 9728 discovery. Claude.ai, ChatGPT, Cursor and VS Code can all connect to the MCP server from one URL, with no hand-copied secrets.
+- **Multi-tenant by construction**: every row carries a `user_id`, every query is scoped to it, and identity comes from a signed session cookie or a hashed per-user API token.
+- **AI moderation on every write path**: Workers AI, with a heuristic fallback, classifies each entry, and anything that isn't work is quarantined so it can never reach a résumé export, even if a client calls the REST API directly.
+- **Ports and adapters**: the core (`src/core`, `src/ports`) doesn't know where it runs. One adapter targets Cloudflare (D1, Workers AI) and another runs fully offline on SQLite, so the same app is self-hostable with `pnpm local` or Docker.
+- **Tested and verified in CI**: type checks, 13 test suites (contract, worker security, auth, sync, portability, UI), local and Docker smoke tests, a self-host config guard and a `wrangler` dry-run on every push.
+
+**Stack:** TypeScript · Cloudflare Workers · D1 (SQLite) · Workers AI · MCP · OAuth 2.1 / PKCE · Google OAuth (`arctic`) · `jose` (JWT) · Docker · GitHub Actions
+
 ## Architecture
 
 ```
